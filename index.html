@@ -305,7 +305,7 @@ window.claude={use:async n=>n==="db"?(await secretsReady,await ready?db:null):n=
 if("serviceWorker" in navigator&&location.protocol==="https:"){
 /* Tells people when a newer version is ready. BUILD must match the number in CACHE in sw.js (a test checks it).
    The page never reloads by itself, because someone could be halfway through an entry. */
-const BUILD=67;
+const BUILD=68;
 const offerUpdate=async()=>{
   if(document.getElementById("updbar"))return;
   let v=0;
@@ -2066,7 +2066,7 @@ function vCal(){
     <div class="calgrid" role="group" aria-label="${mLabel(m)}">${["M","T","W","T","F","S","S"].map(x=>`<span class="calw" aria-hidden="true">${x}</span>`).join("")}${cells}</div>
     <p class="small muted callegend"><span><i class="out"></i>bill</span><span><i class="in"></i>pay</span><span><i class="mv"></i>card or transfer</span>${wkHourly(work()).length?`<span><i class="sh"></i>shift</span>`:""}<span>≈ expected</span></p>
     ${ym(t)!==m?`<button class="linkbtn" data-act="calm" data-n="0">Back to this month</button>`:""}</section>`;
-  if(sel){const D=c.days[sel]||{tx:[],due:[],shifts:[],rp:null,in:0,out:0,net:0,eIn:0,eOut:0},w=work();
+  if(sel){const D=c.days[sel]||{tx:[],due:[],shifts:[],rp:null,rps:[],in:0,out:0,net:0,eIn:0,eOut:0},w=work();
     const has=D.tx.some(x=>x.type==="Expense"||x.type==="Income"),empty=!D.tx.length&&!D.due.length&&!D.shifts.length&&!D.rps.length;
     h+=`<section class="card"><div class="head"><h2>${esc(dayLabel(sel))}</h2>${has?`<b class="num daynet ${D.net<0?"neg":"pos"}">${sgn(D.net)}</b>`:sel>=t&&(D.eIn||D.eOut)?`<b class="num daynet muted">≈ ${(D.eIn-D.eOut<0?"−":"+")+money0(Math.abs(D.eIn-D.eOut))}</b>`:""}</div>
       ${has&&D.in&&D.out?`<p class="small muted" style="margin:-4px 0 8px">${money(D.in)} in · ${money(D.out)} out</p>`:""}

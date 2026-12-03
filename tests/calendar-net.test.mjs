@@ -103,3 +103,22 @@ test("each shift appears on its day", () => {
   const inMonth = sh.filter((s) => ym(s.date) === nextMonth);
   for (const s of inMonth) assert.equal(calMonth(nextMonth).days[s.date].shifts.length, 1);
 });
+
+test("the Calendar opens when today, or the day tapped, has nothing on it", () => {
+  setup({ pay: false });
+  S.cfg.recurring = [];
+  S.calMonth = ""; S.calDay = "";
+  assert.match(get("vCal")(), /Nothing on this day\./);
+  S.calMonth = nextMonth; S.calDay = nextMonth + "-10";
+  assert.match(get("vCal")(), /Nothing on this day\./);
+  S.calMonth = ""; S.calDay = "";
+});
+
+test("the Calendar opens on a day with shifts, pay or spending", () => {
+  setup({ pay: false, shifts: fiveShifts(), tx: [{ date: today, type: "Expense", amount: 12 }] });
+  S.calMonth = ""; S.calDay = "";
+  assert.doesNotMatch(get("vCal")(), /Nothing on this day\./);
+  S.calMonth = nextMonth;
+  for (const d of Object.keys(calMonth(nextMonth).days)) { S.calDay = d; assert.doesNotMatch(get("vCal")(), /Nothing on this day\./) }
+  S.calMonth = ""; S.calDay = "";
+});
