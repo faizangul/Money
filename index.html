@@ -1042,13 +1042,14 @@ button:not(:disabled,.btn,.chip,.card,.row,.setrow,.gcard,.swatch,.wopt,.gqtap,.
 ::view-transition-new(root),::view-transition-new(bchead){animation:bcshow .2s cubic-bezier(.23,1,.32,1) .08s both}
 ::view-transition-group(bcopen){animation-duration:.36s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
 ::view-transition-group(bchead),::view-transition-group(bctabs){z-index:2}
-::view-transition-old(bcopen){animation:bcfade .12s cubic-bezier(.23,1,.32,1) both}
+::view-transition-old(bcopen){animation:none;opacity:0}
 ::view-transition-new(bcopen){animation:none}
 ::view-transition-old(.bcrest):only-child{animation:bcdrop .16s cubic-bezier(.23,1,.32,1) both}
-::view-transition-new(.bcrest):only-child{animation:bcrise .24s cubic-bezier(.23,1,.32,1) .08s both}
+/* going back, the others are already in place and only the opened card moves, sliding in under the ones in front of it */
+::view-transition-new(.bcrest):only-child{animation:none}
+::view-transition-group(bcopen),::view-transition-group(.bcfront){z-index:1}
 @keyframes bcfade{to{opacity:0}}@keyframes bcshow{from{opacity:0}}
 @keyframes bcdrop{to{opacity:0;transform:translateY(48px)}}
-@keyframes bcrise{from{opacity:0;transform:translateY(48px)}}
 .head .headamt{margin-right:20px}
 .menu .row .main .s,.setrow .main .s{white-space:normal}
 .btnrow.three{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.btnrow.three>:first-child{grid-column:1/-1}
@@ -4483,7 +4484,7 @@ function stepBar(n,of){return `<div class="steps" aria-label="Step ${n} of ${of}
 const STEP2_Q={"Expense":"What was it for?","Income":"What kind of income?","Transfer":"Move it where?","IOU out":"Who has your money?","IOU in":"Who is it from?"};
 function drawSheet(){
   const host=$("#sheetHost");
-  if(!F){if(K){drawCat();return}clearSheet();return}
+  if(!F){if(K){drawCat();return}if(AR)return;/* already on screen; redrawing would lose what is being typed */clearSheet();return}
   const t=F.type,st=F.step;
   const catList=t==="Income"||t==="Expense"?cats().filter(c=>c.kind===t).map(c=>c.name):[];
   const persons=[...new Set(S.tx.map(x=>x.person).filter(Boolean).concat((S.cfg.loans||[]).map(l=>l.name)))];
@@ -5151,6 +5152,8 @@ let tt=0;function toast(m){const h=$("#toastHost");h.innerHTML=`<div class="toas
 
 /* ---------- events ---------- */
 S.hist=[];const USE_HIST=(()=>{try{return window.top===window&&!!history.pushState}catch(e){return false}})();let histPushed=0;
+/* Back puts the scroll position back itself; the browser doing it too would jump the page you are leaving */
+if(USE_HIST)try{history.scrollRestoration="manual"}catch(e){}
 const TABS=["home","activity","insights","more"];
 function go(v,opt){opt=opt||{};
   if(opt.root||TABS.includes(v)&&opt.tab){S.hist=[]}
@@ -5164,7 +5167,7 @@ function go(v,opt){opt=opt||{};
 function cardMove(pick,change,land){
   if(!document.startViewTransition||RM()){change();return}
   const root=document.documentElement,named=[],name=(el,n,c)=>{if(!el)return;el.style.viewTransitionName=n;if(c)el.style.viewTransitionClass=c;named.push(el)},
-    stack=on=>document.querySelectorAll("#app .bcstack .bcard").forEach((x,i)=>{if(x!==on)name(x,"bcrest"+i,"bcrest")}),
+    stack=on=>{let seen=false;document.querySelectorAll("#app .bcstack .bcard").forEach((x,i)=>{if(x===on)seen=true;else name(x,"bcrest"+i,seen?"bcrest bcfront":"bcrest")})},
     clear=()=>{named.splice(0).forEach(x=>{x.style.viewTransitionName="";x.style.viewTransitionClass=""})};
   root.classList.add("bcmove");const on=pick();name(on,"bcopen");if(on&&on.closest(".bcstack"))stack(on);
   const me=S._vt={},vt=document.startViewTransition(()=>{clear();change();if(raf){cancelAnimationFrame(raf);raf=0}draw();const to=land();name(to,"bcopen");if(to&&to.closest(".bcstack"))stack(to)});
@@ -5529,7 +5532,7 @@ window.addEventListener("resize",()=>{if(fanOpen())closeFan(true)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&fanOpen()){closeFan();e.stopPropagation()}},true);
 /* rows that act as buttons answer Enter and Space too */
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches('#app [role="button"][data-act]')){e.preventDefault();e.target.click()}});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#introOv")){closeIntro();e.stopPropagation()}},true);
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(F||P||V||W||Y||N||G||E||K||Q||SF||IM||GQ||MB||RS)){stashSheets();IM=null;GQ=null;N=false;G=null;E=false;K=null;Q=null;SF=false;MB=null;RS=null;F=null;P=null;V=null;W=null;Y=null;clearSheet()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(F||P||V||W||Y||N||G||E||K||Q||SF||IM||GQ||MB||RS||AR)){stashSheets();AR=null;IM=null;GQ=null;N=false;G=null;E=false;K=null;Q=null;SF=false;MB=null;RS=null;F=null;P=null;V=null;W=null;Y=null;clearSheet()}});
 S.det=new Set();document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.det){d.open?S.det.add(d.dataset.det):S.det.delete(d.dataset.det)}},true);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")stashSheets()});
 /* coming back after a while: start on Home again, with its numbers counting up, unless something is half-entered */
