@@ -32,6 +32,7 @@ test("what left Home is in Insights", () => {
   setup([...spend(), tx("Expense", "Fees", 40)], { propLimit: 50, categories: [{ name: "Fees", kind: "Expense", role: "propfees" }], recurring: [{ id: "p", desc: "Pay", type: "Income", category: "Salary", account: "Main", amount: 900, cadence: "fortnight", anchor: addDays(today, 5), pay: true }] });
   assert.match(get("vOverview")(), /Prop fees this pay/);
   assert.match(get("vOverview")(), /Prop trading, all time/);
+  S.cfg = { ...S.cfg, propLimit: 1 }; assert.doesNotMatch(get("vOverview")(), /Prop fees this pay/);
 });
 
 test("a section switched back on stays, in the saved order", () => {
@@ -55,4 +56,22 @@ test("budget warnings are one line under Safe to spend", () => {
   assert.equal(h.match(/data-act="ndis"/g).length, 1);
   assert.match(h, /\$50 over<\/b> your Food budget, <b>95%<\/b> of Fun used/);
   assert.ok(h.indexOf('data-hs="safe"') < h.indexOf("your Food budget"));
+});
+
+test("investments, emergency fund and financial independence are in Insights too", () => {
+  setup([tx("Income", "Salary", 900), tx("Expense", "Rent", 300, { date: addDays(today, -40) }), tx("Expense", "Rent", 300)], {
+    accounts: [{ name: "Main", kind: "everyday", opening: 1000 }, { name: "Buffer", kind: "savings", opening: 50, emergency: true }, { name: "Broker", kind: "investment", opening: 10 }],
+    categories: [{ name: "Salary", kind: "Income" }, { name: "Rent", kind: "Expense", essential: true, budget: 300 }], emergencyMonths: 3 });
+  assert.match(get("vAccounts")(), /data-a="Broker"/);
+  assert.match(get("vGoals")(), /Emergency fund/);
+  assert.match(get("vGoals")(), /Financial independence/);
+});
+
+test("an overdrawn account is pointed out on Home, a credit card isn't", () => {
+  const accounts = [{ name: "Main", kind: "everyday", opening: 100 }, { name: "Spare", kind: "everyday", opening: -20 }, { name: "Visa", kind: "credit", opening: -80 }];
+  setup([], { accounts });
+  const h = get("vHome")();
+  assert.match(h, /Spare is <b class="amt short">\$20\.00 overdrawn/);
+  assert.match(h, /data-act="acctfix" data-a="Spare" data-from="Main" data-v="20"/);
+  assert.doesNotMatch(h, /Visa is/);
 });

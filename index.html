@@ -367,6 +367,7 @@ window.addEventListener("load",()=>{
 .greet b{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:-.01em}
 .greet span{font-size:13px;color:var(--muted)}
 .nudge{display:flex;align-items:center;gap:12px;background:var(--accent-soft);border-radius:12px;padding:12px 12px 12px 14px;font-size:14px}
+.nudge.calm{background:var(--surface);border:1px solid var(--line)}
 .nudge.warn{background:var(--warn-soft)}
 .nudge p{margin:0;flex:1;min-width:0}
 .nudge .x{width:28px;height:28px;font-size:15px;background:transparent;flex:none}
@@ -1795,7 +1796,7 @@ function nudges0(noDaily){
     const hits=cats().filter(c=>c.kind==="Expense"&&(+c.budget||0)>0).map(c=>({c,a:st.bud[c.name]||0,b:+c.budget})).filter(x=>x.a/x.b>=th).sort((x,y)=>y.a/y.b-x.a/x.b).slice(0,2);
     const live=hits.filter(x=>!gone.has("b:"+x.c.name)),say=(x,i)=>{const over=x.a>x.b,n=esc(x.c.name);
       return over?`<b>${money0(x.a-x.b)} over</b> your ${n} budget`:`<b>${Math.round(x.a/x.b*100)}%</b> of ${i?"":"your "}${n}${i?"":" budget"} used`};
-    if(live.length)out.push({k:live.map(x=>"b:"+x.c.name).join("\n"),cls:"",text:live.map(say).join(", ")+`. ${left} day${left===1?"":"s"} to go.`,btn:`<button class="btn sm" data-act="itab" data-v="budget">Budget</button>`});
+    if(live.length)out.push({k:live.map(x=>"b:"+x.c.name).join("\n"),cls:"calm",text:live.map(say).join(", ")+`. ${left} day${left===1?"":"s"} to go.`,btn:`<button class="btn sm" data-act="itab" data-v="budget">Budget</button>`});
   }
   return out.filter(x=>!gone.has(x.k)).map(x=>`<div class="nudge ${x.cls}" role="status"><p>${x.text}</p>${x.btn}<button class="x" data-act="ndis" data-k="${esc(x.k)}" aria-label="Dismiss for today">×</button></div>`).join("");
 }
@@ -1975,6 +1976,8 @@ function openHomeEdit(){const def=Object.keys(HTITLE);S.homeEdit={order:homeOrde
   document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
 })();
 /* cards that show on Home when switched on, and always in Insights */
+function overdrawn(bal){const L=accounts().filter(a=>a.kind!=="credit"&&!isInv(a)&&!isSuper(a)),rich=L.filter(a=>(bal[a.name]||0)>0).sort((a,b)=>bal[b.name]-bal[a.name])[0];
+  return L.filter(a=>(bal[a.name]||0)<-0.005).map(a=>`<div class="nudge calm" role="status"><p>${esc(a.name)} is <b class="amt short">${money(-bal[a.name])} overdrawn</b>.</p>${rich?`<button class="btn sm" data-act="acctfix" data-a="${esc(a.name)}" data-from="${esc(rich.name)}" data-v="${r2(-bal[a.name])}">Transfer</button>`:""}</div>`).join("")}
 function nwHero(){
   const nw=netWorthAt(today()),pe=addDays(ym(today())+"-01",-1),nwp=S.tx.some(t=>t.date<=pe)?netWorthAt(pe):null,dl=nwp?nwFree(nw)-nwFree(nwp):null;
   return `<button class="card hero nwhero" data-act="nw" aria-label="Net worth, see breakdown">
@@ -1987,11 +1990,11 @@ function nwHero(){
     </div>${dl!==null&&(nw.g.superv||nwp.g.superv)?`<div class="small" style="margin-top:10px">The change leaves out your ${SUPER().toLowerCase()}.</div>`:""}</button>`;}
 function propPayCard(){
   const pw=payWindow(),lim=+S.cfg.propLimit||0;
-  if(S.month===ym(today())&&feat("trading")&&pw&&lim>0){
+  if(S.month===ym(today())&&feat("trading")&&pw&&lim>1){/* 1 was the old way to say no limit */
     const spent=propFeesBetween(pw.start,pw.end),pct=spent/lim,left=lim-spent;
     return `<section class="card"><div class="head"><h2>Prop fees this pay</h2><span class="small muted num">${money0(spent)} of ${money0(lim)}</span></div>
       <div class="bar"><i class="${pct>1?"over":pct>.85?"near":""}" style="width:${Math.min(100,pct*100).toFixed(1)}%"></i></div>
-      <p class="small muted" style="margin:8px 0 0">${left>=0?`${money(left)} left until payday on ${dayLabel(pw.next)}.`:`${money(-left)} over the limit. It resets on payday, ${dayLabel(pw.next)}. Don't top up from savings.`}</p></section>`;
+      <p class="small muted" style="margin:8px 0 0">${left>=0?`${money(left)} left until payday on ${dayLabel(pw.next)}.`:`${money(-left)} over the limit. It resets on payday, ${dayLabel(pw.next)}. Don't top up from savings.`} <button class="linkbtn" data-act="gosettings" data-sec="budget" style="font-size:inherit">Change limit</button></p></section>`;
   }
   return""}
 function tradeCard(){const m=S.month;
@@ -2007,7 +2010,7 @@ function vHome(){
   const bad=st.surplus<0;
   const nw=netWorthAt(today());
   let h=draftBanner()+greeting()+(window.__mt&&!S.demo?window.__mt.nudge():"")+intNotes()+payCheckHtml();
-  const B={},HO=[];let hk="_top";const mark=k=>{B[hk]=(B[hk]||"")+h;h="";hk=k;HO.push(k)};mark("_note");h+=nudges();mark("nw");h+=nwHero();mark("safe");h+=safeHtml();mark("cards");h+=cardsHome();mark("work");h+=wkHomeCard();mark("month");
+  const B={},HO=[];let hk="_top";const mark=k=>{B[hk]=(B[hk]||"")+h;h="";hk=k;HO.push(k)};mark("_note");h+=overdrawn(bal)+nudges();mark("nw");h+=nwHero();mark("safe");h+=safeHtml();mark("cards");h+=cardsHome();mark("work");h+=wkHomeCard();mark("month");
   h+=`<section class="card"><div class="head"><h2>${mLong(m)}${cur?" so far":""}</h2><span class="small muted">${bad?"Shortfall":"Left over"}</span></div>
     <div class="mbig num${bad?" amt neg":""}">${money0(st.surplus)}</div>
     <div class="stats num" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="stat"><b>${money0(st.inc)}</b><small>Money in</small></div><div class="stat"><b>${money0(st.out)}</b><small>Money out</small></div>
@@ -5404,6 +5407,7 @@ document.addEventListener("click",async e=>{
     case "efm":{const c=JSON.parse(JSON.stringify(S.cfg));c.emergencyMonths=Math.max(1,Math.min(12,(+c.emergencyMonths||3)+(+a.dataset.d)));try{await S.db.doc("app/config").set(c);if(S.draft){S.draft.emergencyMonths=c.emergencyMonths;if(S.draftDirty)markDraft()}}catch(err){toast(dbMsg(err))}setTimeout(drawEF,30);break}
     case "cardpay":{const ac=accounts().find(x=>x.name===a.dataset.a);if(!ac)break;openTx({type:"Transfer",account:payFrom(ac),to:ac.name,amount:String(r2(cardOwed(ac))),desc:"Pay "+ac.name,touched:{type:1,account:1,to:1}});break}
     case "acctadd":openTx({type:"Expense",account:a.dataset.a,touched:{account:1}});break;
+    case "acctfix":openTx({type:"Transfer",account:a.dataset.from,to:a.dataset.a,amount:a.dataset.v,touched:{type:1,account:1,to:1}});break;
     case "acctmove":{const ac=accounts().find(x=>x.name===a.dataset.a);openTx(isInv(ac||{})||isSuper(ac||{})?{type:"Transfer",to:a.dataset.a,account:payFrom({}),touched:{type:1,to:1}}:{type:"Transfer",account:a.dataset.a,touched:{type:1,account:1}});break}
     case "retryload":if(S.db){S._resubN=0;S.state="loading";render();subscribe(S.db)}break;
     case "demo":enterDemo();break;
