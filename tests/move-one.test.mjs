@@ -75,9 +75,10 @@ test("a move stays between the one before and the one after", () => {
 });
 
 test("a bill moved past payday drops out of safe to spend", () => {
-  setup();
+  const paid = () => { S.tx = [...S.tx, { id: "pay", date: addDays(today, -3), type: "Income", amount: 2000, account: "Everyday", category: "Salary", desc: "Pay", rec: "p1@" + addDays(today, -3) }]; }; // last pay is in
+  setup(); paid();
   const before = safeCalc();
-  setup({ [rentDay]: addDays(payDay, 2) });
+  setup({ [rentDay]: addDays(payDay, 2) }); paid();
   const after = safeCalc();
   const names = (x) => JSON.stringify(x.bills.map((b) => b.d));
   assert.ok(names(before).includes(rentDay));

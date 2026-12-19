@@ -305,7 +305,7 @@ window.claude={use:async n=>n==="db"?(await secretsReady,await ready?db:null):n=
 if("serviceWorker" in navigator&&location.protocol==="https:"){
 /* Tells people when a newer version is ready. BUILD must match the number in CACHE in sw.js (a test checks it).
    The page never reloads by itself, because someone could be halfway through an entry. */
-const BUILD=72;
+const BUILD=73;
 const offerUpdate=async()=>{
   if(document.getElementById("updbar"))return;
   let v=0;
@@ -1034,6 +1034,8 @@ button:not(:disabled,.btn,.chip,.card,.row,.setrow,.gcard,.swatch,.wopt,.gqtap,.
 .menu button.row{background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;padding-inline:0}
 .chev{color:var(--muted);font-size:18px;flex:none;width:8px;text-align:right}
 .chev.gap{visibility:hidden}
+.safenext{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.safenext .main{min-width:0}.safenext b{font-weight:600}.safenext .main b,.safenext small{display:block}.safenext small{font-size:13px;color:var(--muted)}.safenext>.num{flex:none;font-size:17px}
 /* the tapped card moves on its own layer; the header and tab bar stay on top of it */
 .bcmove header.top{view-transition-name:bchead}.bcmove nav.tabs{view-transition-name:bctabs}
 /* the old screen clears before the new one comes in, so their words never sit on top of each other */
@@ -1393,38 +1395,54 @@ function payRows(d,pc,forSafe){const rows=feat("goals")?payGoals().filter(g=>!(p
   if(efAmt&&efHold&&!(pc.done||{}).ef&&!(pc.skip||{}).ef&&S.tx.filter(t=>t.type==="Transfer"&&t.date>=d&&A.ef.holders.some(h=>h.name===t.to)).reduce((a,t)=>a+(+t.amount||0),0)<efAmt*0.9)
     rows.unshift({id:"ef",name:"Emergency fund",plan:{amt:efAmt},account:efHold,where:"own",_ef:true});
   return rows}
-function safeCalc(){const t=today(),bal=balances(),sp=accounts().filter(a=>a.kind==="everyday"||a.kind==="cash"),spN=new Set(sp.map(a=>a.name));
-  const np=payItem()&&payItem().anchor?payDates(addDays(t,1),addDays(t,70))[0]:null,end=np||addDays(addMonths(ym(t)+"-01",1),0),days=Math.max(1,Math.round((Date.parse(end+"T00:00:00Z")-Date.parse(t+"T00:00:00Z"))/864e5));
+/* Money free until the next pay, and what will be left once that pay and the bills after it are through. On pay day, until the
+   pay is logged (for up to a week), it waits for that pay instead of counting the next period's bills against an empty account. */
+function safeCalc(){const t=today(),bal=balances(),sp=accounts().filter(a=>a.kind==="everyday"||a.kind==="cash"),spN=new Set(sp.map(a=>a.name)),gap=(a,b)=>Math.max(1,dBetween(a,b));
+  const p=payItem(),isPay=u=>u.r.pay&&u.r.type==="Income",pays=p&&p.anchor?upcomingIn(addDays(t,1),addDays(t,70)).filter(isPay):[],
+    got=u=>S.tx.some(x=>x.type==="Income"&&!x.rec&&x.category===u.r.category&&x.date<=t&&x.date>=addDays(u.d,-4)),
+    due=p&&p.anchor?upcoming().filter(u=>isPay(u)&&u.d<=t&&u.d>=addDays(t,-7)&&!got(u)).pop()||null:null;
+  const np=pays[0]?pays[0].d:null,end=due?due.d:np||addDays(addMonths(ym(t)+"-01",1),0),days=due?1:gap(t,end);
   const cash=sp.map(a=>({name:a.name,v:r2(bal[a.name]||0)})),have=r2(cash.reduce((x,a)=>x+a.v,0));
   const hold=new Set(accounts().filter(a=>!spN.has(a.name)&&!["investment","super","credit"].includes(a.kind)).map(a=>a.name)),hb={};hold.forEach(n=>hb[n]=r2(bal[n]||0));
-  const bills=[];for(const u of upcoming().filter(u=>u.d<end&&u.r.type!=="Income").sort((x,y)=>x.d.localeCompare(y.d))){const r=u.r,amt=r2(r.card?cardOwed(accounts().find(a=>a.name===r.to)||{}):+r.amount||0);if(!(amt>0))continue;
+  const billsOf=list=>{const bills=[];for(const u of list.filter(u=>u.r.type!=="Income").sort((x,y)=>x.d.localeCompare(y.d))){const r=u.r,amt=r2(r.card?cardOwed(accounts().find(a=>a.name===r.to)||{}):+r.amount||0);if(!(amt>0))continue;
     if(spN.has(r.account)){if(r.type==="Transfer"&&spN.has(r.to))continue;if(r.type==="Transfer"&&hold.has(r.to))hb[r.to]=r2(hb[r.to]+amt);bills.push({name:r.desc,d:u.d,v:amt,full:amt,overdue:u.overdue});continue}
-    if(hold.has(r.account)&&r.type!=="Transfer"){const cov=Math.max(0,Math.min(hb[r.account],amt));hb[r.account]=r2(hb[r.account]-cov);bills.push({name:r.desc,d:u.d,v:r2(amt-cov),full:amt,from:r.account,cov:r2(cov),overdue:u.overdue})}}
+    if(hold.has(r.account)&&r.type!=="Transfer"){const cov=Math.max(0,Math.min(hb[r.account],amt));hb[r.account]=r2(hb[r.account]-cov);bills.push({name:r.desc,d:u.d,v:r2(amt-cov),full:amt,from:r.account,cov:r2(cov),overdue:u.overdue})}}return bills};
+  const sum=l=>r2(l.reduce((x,b)=>x+b.v,0)),bills=billsOf(upcoming().filter(u=>u.d<end));
   const ld=lastPayday(),pc=ld&&S.cfg.payCheck&&S.cfg.payCheck.d===ld?S.cfg.payCheck:{d:ld,done:{},skip:{}};
-  const asides=ld&&ld>=addDays(t,-31)?payRows(ld,pc,true).map(g=>({name:g.name,v:+g.plan.amt})):[];
-  const bt=r2(bills.reduce((x,b)=>x+b.v,0)),at=r2(asides.reduce((x,b)=>x+b.v,0)),safe=r2(have-bt-at);
-  return {end,np,days,cash,have,bills,bt,asides,at,safe,perDay:safe/days}}
-function safeLabel(c){return c.np?(c.days===1?"payday tomorrow":`payday ${shortDate(c.np)}`):"the end of the month"}
+  const plans=ld&&ld>=addDays(t,-31)?payRows(ld,pc,true).map(g=>({name:g.name,v:+g.plan.amt})):[],asides=due?[]:plans;
+  const bt=sum(bills),at=sum(asides),safe=r2(have-bt-at);
+  let after=null;const pay=due||pays[0],to=due?np:pays[1]&&pays[1].d;
+  if(pay&&to&&spN.has(pay.r.account)){const ro=rosterFor(pay.d),inc=r2(ro?ro.take:+pay.r.amount||0);
+    if(inc>0){const l=billsOf(upcomingIn(addDays(t,-45),addDays(to,-1)).filter(u=>u.d>=end&&!(u.r.card&&bills.some(b=>b.name===u.r.desc)))),set=due?plans:[],b=sum(l),left=r2(safe+inc-b-sum(set)),n=gap(due?t:pay.d,to);
+      after={d:pay.d,to,inc,bills:l,bt:b,asides:set,left,days:n,perDay:left/n}}}
+  return {end,np,due:due?due.d:null,days,cash,have,bills,bt,asides,at,safe,perDay:safe/days,after}}
+function safeLabel(c){return c.due?"your pay arrives":c.np?(c.days===1?"payday tomorrow":`payday ${shortDate(c.np)}`):"the end of the month"}
+const payLate=c=>c.due===today()?"Your pay is due today.":`Your pay was due ${shortDate(c.due)}.`;
 function safeHtml(){const c=safeCalc();if(!c.cash.length)return"";const tot=Math.max(1,c.have),seg=(v,col)=>v>0?`<i style="width:${Math.min(100,v/tot*100).toFixed(2)}%;background:${col}"></i>`:"";
   return `<button class="card safe" data-act="safe"><div class="head"><span class="eyebrow">Safe to spend until ${safeLabel(c)}</span><span class="small muted">Details ›</span></div>
     <div class="num" style="font-family:var(--display);font-weight:700;font-size:34px;line-height:1.1;margin:4px 0 2px${c.safe<0?";color:var(--neg)":""}" data-cnt="${c.safe}">${money0(c.safe)}</div>
-    <div class="small">${c.safe>0?`About <b>${money0(Math.floor(c.perDay))} a day</b> for the next ${c.days} day${c.days===1?"":"s"}.`:`You're ${money0(-c.safe)} short of covering bills${c.at?" and set-asides":""} before ${c.np?"payday":"month end"}.`}</div>
+    <div class="small">${c.due&&c.safe>=0?`${payLate(c)} Log it when it lands.`:c.safe>0?`About <b>${money0(Math.floor(c.perDay))} a day</b> for the next ${c.days} day${c.days===1?"":"s"}.`:`You're ${money0(-c.safe)} short of covering bills${c.at?" and set-asides":""} before ${c.due?"your pay arrives":c.np?"payday":"month end"}.`}</div>
     <div class="nwbar" style="margin-top:10px">${seg(c.bt,"var(--c3)")}${seg(c.at,"var(--c4)")}${seg(Math.max(0,c.safe),"var(--accent)")}</div>
-    <div class="legend num" style="margin-top:6px"><span><i class="sw" style="background:var(--c3);border-radius:50%"></i>Bills ${money0(c.bt)}</span>${c.at?`<span><i class="sw" style="background:var(--c4);border-radius:50%"></i>Set aside ${money0(c.at)}</span>`:""}<span><i class="sw" style="background:var(--accent);border-radius:50%"></i>Free ${money0(Math.max(0,c.safe))}</span></div></button>`}
+    <div class="legend num" style="margin-top:6px"><span><i class="sw" style="background:var(--c3);border-radius:50%"></i>Bills ${money0(c.bt)}</span>${c.at?`<span><i class="sw" style="background:var(--c4);border-radius:50%"></i>Set aside ${money0(c.at)}</span>`:""}<span><i class="sw" style="background:var(--accent);border-radius:50%"></i>Free ${money0(Math.max(0,c.safe))}</span></div>${(a=>a?`
+    <div class="safenext"><div class="main"><b>After payday</b><small>Pay ≈ ${money0(a.inc)}, bills ${money0(a.bt)}${a.asides.length?", set aside "+money0(a.asides.reduce((x,b)=>x+b.v,0)):""}${a.left>0?` · about ${money0(Math.floor(a.perDay))} a day until ${shortDate(a.to)}`:""}</small></div><b class="num${a.left<0?" amt neg":""}">${a.left<0?`${money0(-a.left)} short`:money0(a.left)}</b></div>`:"")(c.after)}</button>`}
 let SF=false;
 function openSafe(){SF=true;drawSafe()}
-function drawSafe(){const host=$("#sheetHost");if(!SF){clearSheet();return}const c=safeCalc();
+function drawSafe(){const host=$("#sheetHost");if(!SF){clearSheet();return}host.innerHTML=safeSheet(safeCalc())}
+function safeSheet(c){
   const row=(n,sub,v,neg)=>`<div class="row"><div class="main"><div class="t">${esc(n)}</div>${sub?`<div class="s">${sub}</div>`:""}</div><div class="amt num${neg?" neg":""}">${neg?"−":""}${money(v)}</div></div>`;
-  host.innerHTML=`<div class="scrim" data-act="closebg"><div class="sheet${$("#sheetHost .sheet")?"":" enter"}" role="dialog" aria-modal="true" aria-label="Safe to spend"><div class="grab"></div>
-   <div class="sh"><h2>Safe to spend</h2><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>
-   <div><div class="eyebrow">Until ${safeLabel(c)}</div><div class="bigline num${c.safe<0?" amt neg":""}" data-cnt="${c.safe}">${money0(c.safe)}</div><p class="small muted" style="margin:6px 0 0">${c.safe>0?`About ${money0(Math.floor(c.perDay))} a day for ${c.days} day${c.days===1?"":"s"}.`:"Less than nothing spare right now."}</p></div>
-   <div><div class="subhead" style="margin-top:0">Money you can spend from</div><div class="rows">${c.cash.map(a=>row(a.name,"",a.v)).join("")}<div class="row total"><div class="main">Total</div><div class="amt num">${money(c.have)}</div></div></div></div>
-   <div><div class="subhead" style="margin-top:0">Bills before ${c.np?"payday":"month end"}</div>${c.bills.length?`<div class="rows">${c.bills.map(b=>{const when=b.overdue?`<b style="color:var(--neg)">Overdue</b> · due ${shortDate(b.d)}`:shortDate(b.d);
+  const billRow=b=>{const when=b.overdue?`<b style="color:var(--neg)">Overdue</b> · due ${shortDate(b.d)}`:shortDate(b.d);
      if(!b.from)return row(b.name,when,b.v,true);
      if(b.v<=0)return `<div class="row"><div class="main"><div class="t">${esc(b.name)}</div><div class="s" style="white-space:normal;overflow:visible">${when} · ${money(b.full)} from ${esc(b.from)}, which covers it</div></div><div class="amt num muted">${money(0)}</div></div>`;
-     return `<div class="row"><div class="main"><div class="t">${esc(b.name)}</div><div class="s" style="white-space:normal;overflow:visible">${when} · ${money(b.full)} from ${esc(b.from)}, ${b.cov>0?`which has ${money(b.cov)}. The rest`:"which is empty. This"} comes from your spending money</div></div><div class="amt num neg">−${money(b.v)}</div></div>`}).join("")}</div>`:`<p class="small muted" style="margin:0">Nothing due.</p>`}</div>
+     return `<div class="row"><div class="main"><div class="t">${esc(b.name)}</div><div class="s" style="white-space:normal;overflow:visible">${when} · ${money(b.full)} from ${esc(b.from)}, ${b.cov>0?`which has ${money(b.cov)}. The rest`:"which is empty. This"} comes from your spending money</div></div><div class="amt num neg">−${money(b.v)}</div></div>`};
+  return `<div class="scrim" data-act="closebg"><div class="sheet${$("#sheetHost .sheet")?"":" enter"}" role="dialog" aria-modal="true" aria-label="Safe to spend"><div class="grab"></div>
+   <div class="sh"><h2>Safe to spend</h2><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>
+   <div><div class="eyebrow">Until ${safeLabel(c)}</div><div class="bigline num${c.safe<0?" amt neg":""}" data-cnt="${c.safe}">${money0(c.safe)}</div><p class="small muted" style="margin:6px 0 0">${c.due?payLate(c)+" Log it when it lands.":c.safe>0?`About ${money0(Math.floor(c.perDay))} a day for ${c.days} day${c.days===1?"":"s"}.`:"Less than nothing spare right now."}</p></div>
+   <div><div class="subhead" style="margin-top:0">Money you can spend from</div><div class="rows">${c.cash.map(a=>row(a.name,"",a.v)).join("")}<div class="row total"><div class="main">Total</div><div class="amt num">${money(c.have)}</div></div></div></div>
+   <div><div class="subhead" style="margin-top:0">Bills before ${c.due?"your pay":c.np?"payday":"month end"}</div>${c.bills.length?`<div class="rows">${c.bills.map(billRow).join("")}</div>`:`<p class="small muted" style="margin:0">Nothing due.</p>`}</div>
    ${c.asides.length?`<div><div class="subhead" style="margin-top:0">Still to set aside this pay</div><div class="rows">${c.asides.map(b=>row(b.name,"Your plan",b.v,true)).join("")}</div></div>`:""}
    <div class="row total" style="border-top:2px solid var(--line)"><div class="main"><b>Safe to spend</b></div><div class="amt num${c.safe<0?" neg":""}"><b>${money(c.safe)}</b></div></div>
+   ${(a=>a?`<div><div class="subhead" style="margin-top:0">After payday, until ${shortDate(a.to)}</div><div class="rows">${row("Pay, expected",shortDate(a.d),a.inc)}${a.bills.map(billRow).join("")}${a.asides.map(b=>row(b.name,"Your plan",b.v,true)).join("")}
+     <div class="row total"><div class="main">Left after bills</div><div class="amt num${a.left<0?" neg":""}">${money(a.left)}</div></div></div></div>`:"")(c.after)}
    <p class="small muted" style="margin:0">From your everyday and cash accounts. Card spending counts when the bill is due. An estimate, not advice.</p>
   </div></div>`}
 function payCheckHtml(){if(!feat("goals"))return"";const d=lastPayday();if(!d||d<addDays(today(),-6))return"";
@@ -1530,7 +1548,8 @@ function upcomingIn(from,to){
   const t=today();
   const logged=new Set(S.tx.filter(x=>x.rec).map(x=>x.rec));
   const list=[];
-  for(const r of S.cfg.recurring||[]){
+  const pe=payEst();
+  for(const r0 of S.cfg.recurring||[]){const r=r0.pay&&pe?Object.assign({},r0,{amount:pe.amt,payAvg:pe.n}):r0;
     /* o is the usual date (it names the occurrence in key, skipped and logged entries), d the day it's expected */
     for(const o of occurrences(r,addDays(from,-MOVE_CAP),addDays(to,MOVE_CAP))){
       const d=movedTo(r,o);if(d<from||d>to)continue;
@@ -1663,6 +1682,13 @@ async function setMove(u,to){
 function movePill(u,pill){if(!canMove(u))return pill;const {min,max}=moveRange(u.r,u.o),mv=u.d!==u.o;
   return `<label class="pillmove" title="Change the date for this one only">${pill}${mv?`<span class="pill">Moved from ${esc(shortDate(u.o))}</span>`:""}<input type="date" class="movedate" data-key="${esc(u.key)}" value="${u.d}" min="${min}" max="${max}" aria-label="Change the date for ${esc(u.r.desc)} this time only"></label>`}
 function payItem(){return S.cfg&&(S.cfg.recurring||[]).find(r=>r.pay)}
+/* what the next pay will probably be: the average of the last 3 logged (at least 2, within 4 months), unless the amount is
+   fixed in Settings. A pay counts when it was logged from its reminder, or has the same category and landed around a pay day. */
+function payEst(){return memo("pe","",()=>{const p=payItem();if(!p||!p.anchor||p.payFixed)return null;const t=today(),from=addDays(t,-120),by={},ds=payDates(from,t);
+  for(const x of S.tx){if(x.type!=="Income"||!(+x.amount>0)||x.date>t||x.date<from)continue;
+    if(x.rec?String(x.rec).startsWith(p.id+"@"):x.category===p.category&&ds.some(d=>Math.abs(dBetween(d,x.date))<=4))by[x.date]=(by[x.date]||0)+(+x.amount)}
+  const l=Object.keys(by).sort().slice(-3);return l.length<2?null:{amt:Math.round(l.reduce((a,d)=>a+by[d],0)/l.length),n:l.length}})}
+function payAmt(){const e=payEst(),p=payItem();return e?e.amt:+(p&&p.amount)||0}
 function occAt(r,k){return r.cadence==="fortnight"?addDays(r.anchor,14*k):r.cadence==="4weeks"?addDays(r.anchor,28*k):r.cadence==="week"?addDays(r.anchor,7*k):r.cadence==="year"?addMonths(r.anchor,12*k):r.cadence==="quarter"?addMonths(r.anchor,3*k):addMonths(r.anchor,k)}
 function payWindow(){
   const p=payItem();if(!p||!p.anchor)return null;
@@ -1679,12 +1705,18 @@ function perPeriod(rem,date){
 }
 const monthYear=iso=>{const d=new Date(iso+"T00:00:00Z");return d.toLocaleDateString("en-AU",{month:"short",year:"numeric",timeZone:"UTC"})};
 function propFeesBetween(a,b){const pc=roleCat("propfees");return r2(S.tx.filter(t=>t.type==="Expense"&&t.category===pc&&t.date>=a&&t.date<=b).reduce((s,t)=>s+(+t.amount||0),0))}
-function tradingTotals(){
-  const fees=S.props.reduce((s,p)=>s+(+p.cost||0),0),pay=S.props.reduce((s,p)=>s+(+p.payouts||0),0);
+/* Fees and payouts as logged in transactions, plus any account whose cost was never logged as an expense. An account belongs to
+   the fee it was saved with (tx), or, for older ones, to a fee of the same amount within 3 days. */
+function tradingTotals(){return memo("tt","",()=>{
+  const fc=roleCat("propfees"),pcat=roleCat("payout"),feeTx=S.tx.filter(t=>t.type==="Expense"&&fc&&t.category===fc),ids=new Set(feeTx.map(t=>t.id)),used=new Set(S.props.map(p=>p.tx).filter(x=>ids.has(x)));
+  const extra=[];for(const p of S.props){if(ids.has(p.tx)||!(+p.cost>0))continue;
+    const t=feeTx.find(t=>!used.has(t.id)&&Math.abs((+t.amount||0)-p.cost)<0.005&&Math.abs(dBetween(t.date,p.date))<=3);if(t)used.add(t.id);else extra.push(p)}
+  const sum=(l,k)=>l.reduce((x,t)=>x+(+t[k]||0),0),fees=sum(feeTx,"amount")+sum(extra,"cost"),
+    /* a payout is often typed on the account and logged as income as well, so the larger total is used, not both */
+    pay=Math.max(sum(S.tx.filter(t=>t.type==="Income"&&pcat&&t.category===pcat),"amount"),sum(S.props,"payouts"));
   const passed=S.props.filter(p=>p.status==="Passed"||p.status==="Funded").length;
-  return {fees:r2(fees),pay:r2(pay),net:r2(pay-fees),n:S.props.length,passed,
-    withPayout:S.props.filter(p=>(+p.payouts||0)>0).length,live:S.props.filter(p=>p.status==="In progress"||p.status==="Funded").length};
-}
+  return {fees:r2(fees),pay:r2(pay),net:r2(pay-fees),n:S.props.length,passed,buys:feeTx.length+extra.length,loose:feeTx.filter(t=>!used.has(t.id)),
+    withPayout:S.props.filter(p=>(+p.payouts||0)>0).length,live:S.props.filter(p=>p.status==="In progress"||p.status==="Funded").length}})}
 function knownDescs(){return memo("descs","",knownDescs0)}
 function knownDescs0(){
   const m=new Map();
@@ -1802,13 +1834,13 @@ function buildIcs(cfg){
 /* The same reminders as the calendar alerts, as one-off notifications for the next 60 days (the daily
    check-in repeats by itself). iOS keeps at most 64 waiting, so only the soonest are kept; the list is
    rebuilt whenever the app opens or settings are saved. hide leaves amounts off the lock screen. */
-function reminderPlan(cfg,t,hm,hide){
+function reminderPlan(cfg,t,hm,hide,payAmount){
   const items=[],end=addDays(t,60),now=t+"T"+hm;
   const add=(id,date,time,title,body)=>{const at=date+"T"+(time||"09:00");if(at>now&&date<=end)items.push({id,title,body,at})};
   for(const r of cfg.recurring||[]){
     const rm=r.remind||{};if(!rm.on||!r.anchor)continue;
     const before=+rm.before||0,when=before?(before===1?"tomorrow":`in ${before} days`):"today";
-    const amt=r.amount&&!hide?" ("+money(r.amount)+")":"",verb=r.type==="Income"?"lands":"is due";
+    const ra=r.pay&&payAmount||r.amount,amt=ra&&!hide?" ("+money(ra)+")":"",verb=r.type==="Income"?"lands":"is due";
     for(let k=0;k<3000;k++){const o=occAt(r,k);if(addDays(o,-before-MOVE_CAP)>end)break;const d=movedTo(r,o);if(d<t||(r.skipped||[]).includes(o))continue;
       add(`${r.id}@${o}`,addDays(d,-before),rm.time,`${r.desc}${amt} ${verb} ${when}`,"Open Money Tracker to log it when it happens.")}
   }
@@ -1827,7 +1859,7 @@ let NOTIF="unavailable",remT=0;
 /* sends the saved settings' reminders to the phone; sample data (demo) never schedules anything */
 function syncReminders(){if(!NOTIFY)return;clearTimeout(remT);remT=setTimeout(async()=>{
   if(S.demo)return;const ask=S.remAsk;S.remAsk=false;
-  const plan=S.cfg?reminderPlan(S.cfg,today(),new Date().toTimeString().slice(0,5),!!pinCfg()):{items:[],daily:null};
+  const plan=S.cfg?reminderPlan(S.cfg,today(),new Date().toTimeString().slice(0,5),!!pinCfg(),payAmt()):{items:[],daily:null};
   let st=await NOTIFY.status();
   if(st==="notDetermined"&&ask&&(plan.items.length||plan.daily))st=await NOTIFY.request();
   const changed=st!==NOTIF;NOTIF=st;
@@ -1962,7 +1994,7 @@ function vHome(){
     for(const u of up.slice(0,6)){
       const pill=u.overdue?`<span class="pill over">${shortDate(u.d)} · overdue</span>`:u.today?`<span class="pill due">Today</span>`:`<span class="pill">${dayLabel(u.d)}</span>`;
       /* the amount, then anything worth saying about it */
-      const ros=u.r.pay&&rosterFor(u.d),up1=u.r.card?[money(u.r.amount),"owed"]:u.r.type==="Transfer"?[money(u.r.amount),"→ "+(u.r.to||"?")]:ros?["≈ "+money(ros.take),"from your roster"]:u.r.amount?[(u.r.bnplId?"":"≈ ")+money(u.r.amount),u.r.auto?"added for you":""]:["",u.r.interest?"Amount varies":""];
+      const ros=u.r.pay&&rosterFor(u.d),up1=u.r.card?[money(u.r.amount),"owed"]:u.r.type==="Transfer"?[money(u.r.amount),"→ "+(u.r.to||"?")]:ros?["≈ "+money(ros.take),"from your roster"]:u.r.amount?[(u.r.bnplId?"":"≈ ")+money(u.r.amount),u.r.auto?"added for you":u.r.payAvg?"recent average":""]:["",u.r.interest?"Amount varies":""];
       h+=swipeWrap("skip:"+u.key,`<div class="row"><div class="main rowtap" data-act="logrec" data-key="${esc(u.key)}" role="button" tabindex="0" aria-label="Log ${esc(u.r.desc)}"><div class="t">${esc(u.r.desc)}</div><div class="s">${movePill(u,pill)}${up1[1]?` <span class="num">${esc(up1[1])}</span>`:""}</div></div>${up1[0]?`<div class="amt num">${esc(up1[0])}</div>`:""}<span class="chev" aria-hidden="true">›</span></div>`,"skip");
     }
     h+=`</div><p class="small muted" style="margin:8px 0 0">Tap to log it · swipe left to skip</p></section>`;
@@ -2043,10 +2075,10 @@ function vHome(){
 
   mark("trading");
   const tt=tradingTotals();
-  if(feat("trading")&&tt.n){
+  if(feat("trading")&&tt.buys){
     h+=`<section class="card"><div class="head"><h2>Prop trading, all time</h2><button class="linkbtn" data-go="trading">Details</button></div>
-      <div class="stats num"><div class="stat"><b>${money0(tt.fees)}</b><small>Fees paid · ${tt.n} accounts</small></div><div class="stat"><b>${money0(tt.pay)}</b><small>Payouts received</small></div>
-      <div class="stat"><b class="${tt.net<0?"amt neg":"amt in"}">${money0(tt.net)}</b><small>Net result</small></div><div class="stat"><b>${money0(st.prop)}</b><small>Fees in ${mLong(m)}</small></div></div></section>`;
+      <div class="stats num"><div class="stat"><b>${money0(tt.fees)}</b><small>Fees · ${tt.buys} purchase${tt.buys===1?"":"s"}</small></div><div class="stat"><b>${money0(tt.pay)}</b><small>Payouts received</small></div>
+      <div class="stat"><b class="${tt.net<0?"amt neg":"amt in"}">${money0(tt.net)}</b><small>Net result</small></div><div class="stat"><b>${money0(st.prop)}</b><small>Fees in ${mLong(m)}</small></div></div><p style="margin:12px 0 0"><button class="btn" data-act="addprop">Log a purchase</button></p></section>`;
   }
   mark("_end");
   return homeAssemble(B,HO);
@@ -2671,18 +2703,22 @@ function vBudget(){
   const pace=cur?(+today().slice(8))/dim:null;
   const exp=cats().filter(c=>c.kind==="Expense"),inc=cats().filter(c=>c.kind==="Income");
   const totB=exp.reduce((s,c)=>s+(+c.budget||0),0),totA=exp.reduce((s,c)=>s+(st.bud[c.name]||0),0);
+  /* bills this month that aren't paid yet use up budget too */
+  const dueBy={};if(cur)for(const u of upcomingIn(addDays(today(),-45),dayIn(m,31)))if(u.r.type==="Expense"&&ym(u.d)<=m)dueBy[u.r.category]=(dueBy[u.r.category]||0)+(+u.r.amount||0);
+  const toCome=r2(Object.values(dueBy).reduce((x,v)=>x+v,0)),left=r2(totB-totA-toCome),loose=r2(exp.filter(c=>!(+c.budget>0)).reduce((x,c)=>x+(st.bud[c.name]||0),0));
   const row=(c,isInc)=>{
-    const a=r2(st.bud[c.name]||0),b=+c.budget||0;
+    const a=r2(st.bud[c.name]||0),b=+c.budget||0,du=isInc?0:r2(dueBy[c.name]||0);
     const pct=b>0?a/b:(a>0?1.01:0);
     const cls=isInc?"":(pct>1?"over":pct>.85?"near":"");
-    const right=b>0?(isInc?`${money0(a)} of ${money0(b)}`:(a<=b?`${money0(b-a)} left`:`${money0(a-b)} over`)):(a?money(a)+(isInc?"":" · no budget"):"");
+    const right=du&&b>0&&a<=b?(a+du<=b?`${money0(du)} to come`:`${money0(a+du-b)} over with bills`):b>0?(isInc?`${money0(a)} of ${money0(b)}`:(a<=b?`${money0(b-a)} left`:`${money0(a-b)} over`)):(isInc?(a?money(a):""):"no budget");
     return `<button class="budrow budbtn" data-act="catopen" data-c="${esc(c.name)}"><div class="l"><b>${esc(c.name)}</b><span class="num">${isInc?"":money0(a)+" · "}${right}</span></div>
       ${b>0||(a>0&&!isInc)?`<div class="bar"><i class="${cls}" style="width:${Math.min(100,pct*100).toFixed(1)}%"></i>${pace&&b>0&&!isInc?`<span class="pace" style="left:${(pace*100).toFixed(1)}%"></span>`:""}</div>`:""}</button>`};
-  const used=exp.filter(c=>(+c.budget||0)>0||(st.byCat[c.name]||0)>0);
+  const used=exp.filter(c=>(+c.budget||0)>0||(st.byCat[c.name]||0)>0||dueBy[c.name]);
   const unused=exp.filter(c=>!used.includes(c));
-  let h=`<section class="card"><div class="stats num">
-    <div class="stat"><b>${money0(totA)}</b><small>Spent in ${mLong(m)}</small></div>
-    <div class="stat"><b class="${totB-totA<0?"amt neg":""}">${money0(totB-totA)}</b><small>${totB-totA<0?"Over":"Left"} of ${money0(totB)} budget</small></div></div>
+  let h=`<section class="card"><div class="head"><h2>${mLong(m)}</h2><span class="small muted num">${money0(totB)} budget</span></div><div class="stats num"${toCome?' style="grid-template-columns:repeat(3,minmax(0,1fr))"':""}>
+    <div class="stat"><b>${money0(totA)}</b><small>Spent</small></div>${toCome?`<div class="stat"><b>${money0(toCome)}</b><small>Bills to come</small></div>`:""}
+    <div class="stat"><b class="${left<0?"amt neg":""}">${money0(Math.abs(left))}</b><small>${left<0?"Over budget":"Left"}</small></div></div>
+    ${loose>=1&&totB>0?`<p class="small" style="margin:10px 0 0">${money0(loose)} of your spending has no budget set.</p>`:""}
     ${pace?`<p class="small muted" style="margin:10px 0 0">The thin line marks today (day ${today().slice(8)*1} of ${dim}).</p>`:""}</section>
   <section class="card"><div class="head"><h2>Spending</h2><span style="display:flex;gap:14px"><button class="linkbtn" data-act="story">Describe your month</button><button class="linkbtn" data-act="gosettings" data-sec="budget">Edit</button></span></div>${used.map(c=>row(c,false)).join("")}
   ${unused.length?`<p class="small muted" style="margin:10px 0 0">No budget or spending: ${unused.map(c=>esc(c.name)).join(", ")}.</p>`:""}</section>
@@ -3091,7 +3127,7 @@ function vMore(){
   const item=(go,t,s)=>`<button class="row" data-go="${go}"><div class="main"><div class="t">${t}</div><div class="s">${s}</div></div><span class="chev">›</span></button>`;
   return draftBanner()+`<section class="card menu"><div class="rows">
     ${feat("people")||feat("loans")?item("people",feat("people")&&feat("loans")?"People and loans":feat("loans")?"Loans":"People",[feat("people")?(ppl.length?(net>0?`Owed to you ${money(net)}`:net<0?`You owe ${money(-net)}`:"IOUs all square"):"IOUs with friends and family"):"",feat("loans")?(loans.length?`${money0(loans.reduce((s,l)=>s+l.owing,0))} owing on loans`:"Loans you're paying down"):""].filter(Boolean).join(" · ")):""}
-    ${feat("trading")?item("trading","Prop trading",tt.n?`${tt.n} accounts · net ${money0(tt.net)}`:"Accounts you buy and their payouts"):""}
+    ${feat("trading")?item("trading","Prop trading",tt.buys?`${tt.buys} purchase${tt.buys===1?"":"s"} · net ${money0(tt.net)}`:"Accounts you buy and their payouts"):""}
     ${item("work","Work and pay",(()=>{const w=work();return wkReady(w)?`${w.shifts.filter(s=>!s.off&&s.date>today()).length} rostered shift${w.shifts.filter(s=>!s.off&&s.date>today()).length===1?"":"s"} · about ${money0(wkYear(w).annual)} this year`:"Shifts, pay rates, expected yearly pay and tax back"})())}
     ${item("calendar","Calendar","What came in and went out each day, and what's coming up")}
     ${item("trips","Trips",(()=>{const tr=activeTrip();return tr?`${esc(tr.name)} is on now`:"A budget for a trip, and what it really cost"})())}
@@ -4137,7 +4173,7 @@ function fireMini(){const f=fireCfg();if(f.home===false)return"";const fn=fireNu
     <span style="position:relative;display:grid;place-items:center">${progRing(p,54,7,"FIRE progress")}<b class="num" style="position:absolute;font-size:13px">${pc}%</b></span>
     <span style="flex:1;min-width:0"><span class="eyebrow" style="display:block">Financial independence</span><b class="num" style="display:block;font-size:16px">${moneyK(fn.have)} of ${moneyK(fn.fi)}</b>
     <span class="small muted" style="display:block">${fn.years===0?"You've reached it":fn.years===null?"No date yet":fyText(fn.years).replace(/^./,c=>c.toUpperCase())}${ln.fi>0?` · essentials-only ${lp.pc}%${ln.years&&ln.years>0?` (${fyText(ln.years).replace(/^about /,"~")})`:ln.years===0?" (reached)":""}`:""}</span></span><span class="chev">›</span></button>`}
-function bucketSplit(){const p=payItem();const amt=p&&+p.amount?+p.amount:avgMonth().inc;return {amt,per:p&&+p.amount?"each payday":"a month",rows:[["Daily expenses",.6,"Bills, rent, groceries, transport"],["Splurge",.1,"Guilt-free fun money"],["Smile",.1,"Saving for something big"],["Fire Extinguisher",.2,"Clearing debt first, then building your Mojo"]]}}
+function bucketSplit(){const pa=payAmt(),amt=pa||avgMonth().inc;return {amt,per:pa?"each payday":"a month",rows:[["Daily expenses",.6,"Bills, rent, groceries, transport"],["Splurge",.1,"Guilt-free fun money"],["Smile",.1,"Saving for something big"],["Fire Extinguisher",.2,"Clearing debt first, then building your Mojo"]]}}
 function vPlan(){
   const m=ym(today()),st=monthStats(m),bal=balances(),method=S.cfg.method||"none";
   const pct=x=>st.inc>0?Math.round(x/st.inc*100):0;
@@ -4199,10 +4235,11 @@ function vTrading(){
   let h=`<section class="card"><div class="stats num">
     <div class="stat"><b>${money0(tt.fees)}</b><small>Fees paid</small></div><div class="stat"><b>${money0(tt.pay)}</b><small>Payouts</small></div>
     <div class="stat"><b class="amt ${tt.net<0?"neg":"in"}">${money0(tt.net)}</b><small>Net result</small></div>
-    <div class="stat"><b>${tt.n?Math.round(tt.passed/tt.n*100):0}%</b><small>${tt.passed} of ${tt.n} passed</small></div></div>
-    ${tt.fees?`<p class="small muted" style="margin:10px 0 0">Return on fees ${Math.round(tt.pay/tt.fees*100)}%. ${tt.net<0?"Every dollar in fees has returned "+(tt.pay/tt.fees).toFixed(2).replace(/^0/,"")+" so far.":"The activity is paying for itself."}</p>`:""}
-    <p style="margin:12px 0 0"><button class="btn primary" data-act="addprop">Add account</button></p></section>`;
-  if(!S.props.length)return h+`<div class="card empty"><h2>No accounts yet</h2><p class="muted">Add each account you buy to see if it pays off.</p></div>`;
+    <div class="stat">${tt.n?`<b>${Math.round(tt.passed/tt.n*100)}%</b><small>${tt.passed} of ${tt.n} passed</small>`:`<b>${tt.buys}</b><small>Purchase${tt.buys===1?"":"s"}</small>`}</div></div>
+    ${tt.fees?`<p class="small muted" style="margin:10px 0 0">${!tt.pay?"No payouts logged yet.":`Return on fees ${Math.round(tt.pay/tt.fees*100)}%. ${tt.net<0?"Every dollar in fees has returned "+(tt.pay/tt.fees).toFixed(2).replace(/^0/,"")+" so far.":"The activity is paying for itself."}`}</p>`:""}
+    <p style="margin:12px 0 0"><button class="btn primary" data-act="addprop">Log a purchase</button></p></section>`;
+  const loose=tt.loose.length?`<section class="card"><div class="head"><h2>Fees without an account</h2><span class="small muted">${tt.loose.length}</span></div><p class="small muted" style="margin:-4px 0 6px">Logged as spending only, so they count in the totals but not in how many passed.</p><div class="rows">${[...tt.loose].sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0)).map(txRow).join("")}</div></section>`:"";
+  if(!S.props.length)return loose?h+loose:h+`<div class="card empty"><h2>No accounts yet</h2><p class="muted">Add each account you buy to see if it pays off.</p></div>`;
   const list=[...S.props].sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
   h+=`<section class="card"><div class="rows">`;
   for(const p of list){
@@ -4211,7 +4248,7 @@ function vTrading(){
       <div class="s"><span class="pill ${pc}">${esc(p.status)}</span> ${shortDate(p.date)} · ${esc(p.stage||"")}${p.notes?" · "+esc(p.notes):""}</div></div>
       <div class="amt num ${(+p.payouts-+p.cost)<0?"":"in"}">${(+p.payouts-+p.cost)<0?"−":"+"}${money(Math.abs(+p.payouts-+p.cost))}</div></button>`);
   }
-  return h+`</div></section>`;
+  return h+`</div></section>`+loose;
 }
 
 function vLoans(){
@@ -4368,7 +4405,7 @@ function vSettings(){
       ${FL(tr?"From account":r.type==="Income"?"Paid into":"Paid from","rac"+i,SEL("rac"+i,`recurring.${i}.account`,acctOpts(r.account)))}</div>
      <div class="two">${FL("How often","rcd"+i,SEL("rcd"+i,`recurring.${i}.cadence`,Object.entries(CAD).map(([k,v])=>`<option value="${k}"${r.cadence===k?" selected":""}>${v}</option>`).join("")))}
       ${FL("Next due","ran"+i,`<input class="inp" type="date" id="ran${i}" data-s="recurring.${i}.anchor" value="${r.anchor}">`)}</div>
-     ${r.type==="Income"?`<label class="check" for="rp${i}"><input type="checkbox" id="rp${i}" data-s="recurring.${i}.pay" ${r.pay?"checked":""}> This is my pay</label>`:""}</div>`});
+     ${r.type==="Income"?`<label class="check" for="rp${i}"><input type="checkbox" id="rp${i}" data-s="recurring.${i}.pay" ${r.pay?"checked":""}> This is my pay</label>${r.pay?`<label class="check" for="rpf${i}"><input type="checkbox" id="rpf${i}" data-s="recurring.${i}.payFixed" ${r.payFixed?"checked":""}> Always expect this amount</label><p class="small muted" style="margin:0">${(e=>!r.payFixed&&e?`Expecting ${money0(e.amt)}, the average of your last ${e.n} pays.`:"Otherwise the app uses the average of your last 3 pays, once you've logged 2.")(payEst())}</p>`:""}`:""}</div>`});
   h+=`</div><button class="btn sm" data-act="sadd" data-k="recurring" style="margin-top:6px">Add regular item</button></section>`;
 
   // goals
@@ -4707,44 +4744,57 @@ document.addEventListener("change",e=>{if(e.target&&e.target.id==="rsfile"&&e.ta
 /* ---------- sheet: prop account ---------- */
 let P=null;
 function openProp(init){
-  const rev=accounts().find(a=>/revolut/i.test(a.name))?.name||defaultAccount();
-  P=Object.assign({id:null,date:today(),firm:S.props.length?[...S.props].sort((a,b)=>b.date.localeCompare(a.date))[0].firm:"",size:50000,stage:"Challenge",cost:"",status:"In progress",payouts:0,notes:"",logFee:true,feeAcct:rev,armed:false,err:""},init||{});
+  const fc=roleCat("propfees"),last=S.tx.filter(t=>t.type==="Expense"&&fc&&t.category===fc).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0))[0],has=n=>accounts().some(a=>a.name===n),
+    lp=[...S.props].sort((a,b)=>b.date.localeCompare(a.date))[0],ld=last&&last.desc||"",k=/(\d+)\s*k\b/i.exec(ld);
+  const feeAcct=last&&has(last.account)?last.account:accounts().find(a=>/revolut/i.test(a.name+" "+(a.bank||"")))?.name||defaultAccount();
+  P=Object.assign({id:null,date:today(),firm:lp?lp.firm:k?(/^[A-Za-z][A-Za-z-]+/.exec(ld)||[""])[0]:"",size:lp?lp.size:k?+k[1]*1000:50000,stage:"Challenge",cost:"",status:"In progress",payouts:0,notes:"",qty:"1",logFee:true,feeAcct,topFrom:topUpFrom(feeAcct),top:"",armed:false,err:""},init||{});
   drawProp();
 }
+/* the account that usually fills this one up: whichever last moved money into it */
+function topUpFrom(to){const t=S.tx.filter(t=>t.type==="Transfer"&&t.to===to&&t.account!==to&&propSrc(to).includes(t.account)).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0))[0];return t?t.account:"No"}
+function propSrc(to){return accounts().filter(a=>a.name!==to&&["everyday","savings","cash"].includes(a.kind)).map(a=>a.name)}
+/* everything one purchase saves: money moved in if it's needed, one fee, and an account each. cost is the total paid. */
+function propDocs(p,bal){const cost=r2(parseAmt(p.cost)),n=Math.max(1,Math.min(20,Math.round(+p.qty)||1)),now=Date.now(),id=()=>now.toString(36)+Math.random().toString(36).slice(2,8),size=+p.size||0,out=[];
+  const name=p.firm.trim()+" "+(size>=1000?Math.round(size/1000)+"K ":"")+p.stage+(n>1?" ×"+n:"");let fee="";
+  if(p.logFee&&cost>0){const typed=String(p.top??"").trim(),move=p.topFrom&&p.topFrom!=="No"&&p.topFrom!==p.feeAcct?r2(typed?parseAmt(typed):Math.max(0,cost-Math.max(0,bal[p.feeAcct]||0))):0;
+    if(move>0)out.push(["tx/"+id(),{date:p.date,account:p.topFrom,type:"Transfer",category:"Transfer",desc:name,amount:move,to:p.feeAcct,person:"",created:now}]);
+    fee=id();out.push(["tx/"+fee,{date:p.date,account:p.feeAcct,type:"Expense",category:roleCat("propfees")||"Trading – Prop firm fees",desc:name,amount:cost,to:"",person:"",created:now+1}])}
+  const each=Math.floor(cost/n*100+1e-6)/100;
+  for(let k=0;k<n;k++){const d={date:p.date,firm:p.firm.trim(),size,stage:p.stage,cost:k===n-1?r2(cost-each*(n-1)):each,status:p.status,payouts:k?0:r2(parseFloat(p.payouts)||0),notes:p.notes.trim(),created:now+k};if(fee)d.tx=fee;out.push(["props/"+id(),d])}
+  return out}
 function drawProp(){
   const host=$("#sheetHost");if(!P){clearSheet();return}
   const firms=[...new Set(S.props.map(p=>p.firm))];
   host.innerHTML=`<div class="scrim" data-act="closebg"><form class="sheet${$("#sheetHost .sheet")?"":" enter"}" id="propform" role="dialog" aria-modal="true" aria-label="Prop account" novalidate>
-   <div class="grab"></div><div class="sh"><h2>${P.id?"Edit account":"Add prop account"}</h2><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>
+   <div class="grab"></div><div class="sh"><h2>${P.id?"Edit account":"Log a purchase"}</h2><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>
    <div class="two"><div class="field"><label for="pfirm">Firm</label><input class="inp" id="pfirm" list="firms" value="${esc(P.firm)}" autocomplete="off"><datalist id="firms">${firms.map(f=>`<option value="${esc(f)}">`).join("")}</datalist></div>
    <div class="field"><label for="pdate">Date bought</label><input class="inp" type="date" id="pdate" value="${P.date}"></div></div>
    <div class="two"><div class="field"><label for="psize">Account size</label><input class="inp" type="number" id="psize" value="${P.size}"></div>
-   <div class="field"><label for="pcost">Cost (${CUR})</label><input class="inp" inputmode="decimal" id="pcost" value="${P.cost}"></div></div>
+   <div class="field"><label for="pcost">${P.id?"Cost":"Total paid"} (${CUR})</label><input class="inp" inputmode="decimal" id="pcost" value="${P.cost}"></div></div>
+   ${P.id?"":`<div class="field"><span class="lab">How many accounts</span>${chipGroup("qty",["1","2","3","4","5"],P.qty)}</div>`}
    <div class="field"><span class="lab">Stage</span>${chipGroup("stage",STAGES,P.stage)}</div>
    <div class="field"><span class="lab">Status</span>${chipGroup("status",PSTAT,P.status)}</div>
    <div class="two"><div class="field"><label for="ppay">Payouts received</label><input class="inp" inputmode="decimal" id="ppay" value="${P.payouts}"></div>
    <div class="field"><label for="pnotes">Notes</label><input class="inp" id="pnotes" value="${esc(P.notes)}"></div></div>
    ${P.id?"":`<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="plog" ${P.logFee?"checked":""}> Also log the fee as a prop firm expense</label>
-   ${P.logFee?`<div class="field"><span class="lab">Paid from</span>${chipGroup("feeAcct",accounts().map(a=>a.name),P.feeAcct)}</div>`:""}`}
+   ${P.logFee?`<div class="field"><span class="lab">Paid from</span>${chipGroup("feeAcct",accounts().filter(a=>!isSuper(a)&&!isInv(a)).map(a=>a.name),P.feeAcct)}</div>
+   <div class="field"><span class="lab">Move money into ${esc(P.feeAcct)} first?</span>${chipGroup("topFrom",["No",...propSrc(P.feeAcct)],P.topFrom)}</div>
+   ${P.topFrom!=="No"?`<div class="field"><label for="ptop">Amount moved</label><input class="inp" inputmode="decimal" id="ptop" value="${esc(P.top)}" autocomplete="off" placeholder="Leave blank to move just what's needed"></div>`:""}`:""}`}
    ${P.id?`<p class="small muted" style="margin:0">Also log payouts as Income so they reach your balance.</p>`:""}
    ${P.err?`<p class="err" role="alert" style="margin:0">${esc(P.err)}</p>`:""}
    <div class="btnrow">${P.id?`<button type="button" class="btn danger${P.armed?" armed":""}" data-act="pdel">${P.armed?"Tap again to delete":"Delete"}</button>`:""}<button type="submit" class="btn primary" style="flex:1">Save</button></div>
   </form></div>`;
 }
-function readProp(){["firm","date","size","cost","payouts","notes"].forEach(k=>{const e=$("#p"+(k==="payouts"?"pay":k));if(e)P[k]=e.value});const l=$("#plog");if(l)P.logFee=l.checked}
+function readProp(){["firm","date","size","cost","payouts","notes"].forEach(k=>{const e=$("#p"+(k==="payouts"?"pay":k));if(e)P[k]=e.value});const tp=$("#ptop");if(tp)P.top=tp.value;const l=$("#plog");if(l)P.logFee=l.checked}
 async function saveProp(){
   readProp();
   const cost=r2(parseAmt(P.cost));
   if(!P.firm.trim()){P.err="Add the firm's name.";return drawProp()}
   if(!(cost>=0)||P.cost===""){P.err="Enter what the account cost.";return drawProp()}
-  const data={date:P.date,firm:P.firm.trim(),size:+P.size||0,stage:P.stage,cost,status:P.status,payouts:r2(parseFloat(P.payouts)||0),notes:P.notes.trim(),created:P.created||Date.now()};
+  if(!P.id&&P.logFee&&P.topFrom!=="No"&&String(P.top).trim()&&!(parseAmt(P.top)>=0)){P.err="Enter how much you moved, or leave it blank.";return drawProp()}
   try{
-    if(P.id)await S.db.doc("props/"+P.id).set(data);
-    else{
-      await S.db.collection("props").add(data);
-      if(P.logFee&&cost>0){const pc=roleCat("propfees")||"Trading – Prop firm fees";
-        await S.db.collection("tx").add({date:data.date,account:P.feeAcct,type:"Expense",category:pc,desc:data.firm+" "+(data.size>=1000?Math.round(data.size/1000)+"K ":"")+data.stage,amount:cost,to:"",person:"",created:Date.now()})}
-    }
+    if(P.id){const data={date:P.date,firm:P.firm.trim(),size:+P.size||0,stage:P.stage,cost,status:P.status,payouts:r2(parseFloat(P.payouts)||0),notes:P.notes.trim(),created:P.created||Date.now()};if(P.tx)data.tx=P.tx;await S.db.doc("props/"+P.id).set(data)}
+    else await saveDocs(propDocs(P,balances()));
     toast("Saved");P=null;drawProp();
   }catch(e){P.err=dbMsg(e);drawProp()}
 }
@@ -5213,7 +5263,7 @@ document.addEventListener("click",async e=>{
     if(k==="account"&&F.to===v)F.to="";
     if(k==="category"&&F.step===2){if(!F.touched.account||!F.id){const la=lastAccountFor(v);if(la&&!F.rec)F.account=la}F.step=3}
     drawSheet();return}
-  if(fb&&P&&fb.closest("#propform")){e.preventDefault();readProp();P[fb.dataset.f]=fb.dataset.v;drawProp();return}
+  if(fb&&P&&fb.closest("#propform")){e.preventDefault();readProp();P[fb.dataset.f]=fb.dataset.v;if(fb.dataset.f==="feeAcct"){P.topFrom=topUpFrom(P.feeAcct);P.top=""}drawProp();return}
   if(e.target.closest&&e.target.closest(".pillmove"))return;
   const a=e.target.closest("[data-act]");if(!a)return;
   const act=a.dataset.act;
