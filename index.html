@@ -596,7 +596,7 @@ nav.tabs button:active svg,nav.tabs .add:active span{transform:scale(.88)}
 .steps i.on{background:var(--accent)}
 .stepq{font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:-.01em;margin:4px 0 0;text-wrap:balance}
 .chips.big .chip{padding:10px 15px;font-size:15px}
-.txbody{display:flex;flex-direction:column;gap:14px}.txbody>.seg{grid-template-columns:1fr 1fr 1fr .8fr 1.25fr}#fmorebox{display:flex;flex-direction:column;gap:14px}#fcatbox:empty,#fusual:empty{display:none}#fusual{margin-top:8px}
+.txbody{display:flex;flex-direction:column;gap:14px}.txbody>.seg{grid-template-columns:repeat(4,minmax(0,1fr))}#fmorebox{display:flex;flex-direction:column;gap:14px}#fcatbox:empty,#fusual:empty{display:none}#fusual{margin-top:8px}
 .txmore{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border:0;border-radius:12px;background:var(--sunk);padding:8px 14px;font:inherit;font-size:14px;color:var(--muted);text-align:left;width:100%}
 .txmore>span:first-child{min-width:0;overflow-wrap:anywhere}.txmore b{color:var(--ink);font-weight:600}
 .txfoot{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom,0px));z-index:2;background:var(--surface);display:flex;flex-direction:column;gap:10px;margin-bottom:calc(-18px - env(safe-area-inset-bottom,0px));padding:10px 0 calc(18px + env(safe-area-inset-bottom,0px))}
@@ -605,7 +605,7 @@ nav.tabs button:active svg,nav.tabs .add:active span{transform:scale(.88)}
 /* small controls keep their size but take a fingertip-sized tap */
 .x,.linkbtn,.monthsw button,.chip{position:relative}
 .x::after,.linkbtn::after,.monthsw button::after,.chip::after{content:"";position:absolute;inset:-5px}
-.nudge .x::after,.monthsw button::after{inset:-8px}.linkbtn::after{inset:-12px -6px}.chips:not(.cwrap) .chip::after,.chips.cwrap .chip::after{inset:-4px 0}
+.nudge .x::after,.monthsw button::after{inset:-8px}.linkbtn::after{inset:-12px -6px}.chips.cwrap .chip::after{inset:-4px 0}.chips:not(.cwrap) .chip::after{display:none}
 .summary{display:flex;flex-wrap:wrap;gap:8px}
 .summary button{border:1px solid var(--line);background:var(--sunk);border-radius:10px;padding:8px 12px;font-weight:600;text-align:left}
 .summary button small{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
@@ -1726,7 +1726,7 @@ function usuals(type,q){q=(q||"").trim().toLowerCase();const l=usualList(type);i
   const at=x=>x.desc.toLowerCase().indexOf(q);return l.filter(x=>at(x)>=0&&x.desc.toLowerCase()!==q).sort((a,b)=>(at(a)>0)-(at(b)>0)).slice(0,6)}
 /* fill the form from something logged before, leaving anything already picked by hand */
 function useUsual(x,full){const T=F.touched,ok=n=>accounts().some(a=>a.name===n);
-  if((F.type==="Expense"||F.type==="Income")&&(full||!T.category)&&cats().some(c=>c.name===x.category&&c.kind===F.type)){F.category=x.category;F.newCat=null}
+  if((F.type==="Expense"||F.type==="Income")&&(full||!T.category)&&!(F.newCat||"").trim()&&cats().some(c=>c.name===x.category&&c.kind===F.type)){F.category=x.category;F.newCat=null}
   if(!T.account&&ok(x.account))F.account=x.account;
   if(F.type==="Transfer"&&(full||!T.to)&&ok(x.to)&&x.to!==F.account)F.to=x.to;
   if(/^IOU/.test(F.type)&&(full||!T.person)&&x.person)F.person=x.person;
@@ -1740,7 +1740,7 @@ function markDraft(){S.draftDirty=true;if(S.draft)LS.set("mt.sdraft",S.draft)}
 function clearDraft(){S.draft=null;S.draftDirty=false;LS.set("mt.sdraft",null)}
 function stashSheets(){
   if(F&&!F.id){const f=Object.assign({},F);if($("#txform")){const g=id=>{const e=$(id);return e?e.value:null};if(g("#famt")!==null)f.amount=g("#famt");if(g("#fdesc")!==null)f.desc=g("#fdesc");if(g("#fperson")!==null)f.person=g("#fperson");if(g("#fdate")!==null)f.date=g("#fdate")}
-    if(String(f.amount||"").trim()||String(f.desc||"").trim()){f.err="";f.armed=false;LS.set("mt.txdraft",f)}}
+    if(String(f.amount||"").trim()||String(f.desc||"").trim()){f.err="";f.armed=false;f.at=Date.now();LS.set("mt.txdraft",f)}}
   if(W){try{readSetup()}catch(e){}if(W.step>1||(W.name||"").trim())LS.set("mt.setupdraft",Object.assign({},W,{err:""}))}
   if(Y){const t=$("#ytext");if(t)Y.text=t.value;if((Y.text||"").trim())LS.set("mt.storydraft",Object.assign({},Y,{err:"",restored:false}))}
 }
@@ -2680,7 +2680,7 @@ function vActivity0(){
   let h=`<input class="search" id="actq" type="search" placeholder="Search description, category, person" value="${esc(S.actQ)}" autocomplete="off">
   <div class="chips" role="group" aria-label="Month">${ms.map(m=>`<button class="chip" data-act="actm" data-m="${m}" aria-pressed="${S.actMonth===m}">${mLabel(m)}</button>`).join("")}<button class="chip" data-act="actm" data-m="all" aria-pressed="${S.actMonth==="all"}">All time</button></div>
   ${gkey()}
-  <div class="chips" role="group" aria-label="Type">${["All",...TYPES].map(t=>`<button class="chip ghost" data-act="actt" data-t="${t}" aria-pressed="${S.actType===t}">${typeLabel(t)}</button>`).join("")}</div>`;
+  <div class="chips" role="group" aria-label="Type">${["All",...TYPES].map(t=>`<button class="chip ghost" data-act="actt" data-t="${t}" aria-pressed="${S.actType===t}">${t}</button>`).join("")}</div>`;
   if(!list.length){return h+`<div class="card empty"><h2>Nothing here</h2><p class="muted">${q?"No transactions match that search.":"No transactions in this view yet. Tap + to add one."}</p></div>`}
   let cur="",body="",dayTotal=0,chunks=[];
   const out=[];
@@ -4001,7 +4001,7 @@ const ART=[
  `<div class="wart wd"><svg class="wlock" viewBox="0 0 64 80"><rect x="6" y="34" width="52" height="40" rx="10" pathLength="100"/><path d="M18 34V24a14 14 0 0 1 28 0v10" pathLength="100"/><circle cx="32" cy="53" r="5"/></svg>
    <div class="wpills"><span class="wchip wp1"><i style="background:var(--accent)"></i>No bank logins</span><span class="wchip wp2"><i style="background:var(--c2)"></i>No sign-up</span><span class="wchip wp3"><i style="background:var(--c4)"></i>__P3__</span></div></div>`];
 function slidesData(){const ph=!!window.__mt;return [["Know what's safe to spend","Bills and savings come out first, so you see what's really free until payday."],
- ["Log it in seconds","Tap +, enter the amount, then tap one of your usuals. Bills tick themselves off when you pay."],
+ ["Log it in seconds","Tap +, enter the amount, and say where. Next time it remembers the rest. Bills tick themselves off when you pay."],
  ["Goals that fit your pay","See what to put aside each payday, with your emergency fund looked after first."],
  ["Private by design",ph?"Everything stays on this phone, and it works offline.":"Your data is private to you."]]}
 function slidesHtml(){const SL=slidesData(),p3=window.__mt?"Works offline":"Private to you";
@@ -4234,7 +4234,7 @@ function vPeople(){const lo=feat("loans"),pe=feat("people");if(!lo)return vPeopl
   return (pe?`<h2 class="sect">People</h2>`+vPeopleOnly():"")+`<h2 class="sect">Loans</h2>`+vLoans()}
 function vPeopleOnly(){
   const ppl=people();
-  if(!ppl.length)return `<div class="card empty"><h2>No IOUs yet</h2><p class="muted">Lent money? Tap + and choose I lent. Paid back or borrowed? Choose I borrowed. Add their name and they'll show up here.</p></div>`;
+  if(!ppl.length)return `<div class="card empty"><h2>No IOUs yet</h2><p class="muted">Lent money? Tap +, choose IOU, then what happened. Add their name and they'll show up here.</p></div>`;
   const owed=ppl.filter(p=>p.net>0).reduce((s,p)=>s+p.net,0),owe=ppl.filter(p=>p.net<0).reduce((s,p)=>s-p.net,0);
   let h=`<section class="card"><div class="stats num"><div class="stat"><b>${money0(owed)}</b><small>Owed to you</small></div><div class="stat"><b>${money0(owe)}</b><small>You owe</small></div></div></section><section class="card"><div class="rows">`;
   for(const p of ppl){
@@ -4494,9 +4494,10 @@ function setPath(obj,path,val){const ks=path.split(".");let o=obj;for(let i=0;i<
 let F=null;
 function openTx(init){
   const saved=!init?LS.get("mt.txdraft"):null;
-  if(saved){F=Object.assign(saved,{restored:true});drawSheet();return}
+  const old=!!saved&&!!saved.at&&Date.now()-saved.at>18e5;/* reopens by itself for half an hour, then it's offered */
+  if(saved&&!old){F=Object.assign(saved,{restored:true});drawSheet();return}
   F=Object.assign({id:null,type:"Expense",amount:"",desc:"",category:"",account:defaultAccount(),to:"",person:"",date:today(),rec:"",touched:{},armed:false,err:""},init||{});
-  F.more=!!F.id;drawSheet();
+  F.more=!!F.id;F.waiting=old?{amount:saved.amount,desc:saved.desc}:null;drawSheet();
   /* focused during the tap itself, because an iPhone only opens its keyboard then */
   const a=$("#famt");if(a&&!F.amount&&!F.newCat)a.focus({preventScroll:true});
 }
@@ -4520,25 +4521,26 @@ function catPicker(list){const naming=F.newCat!=null||!list.length,inc=F.type===
     const top=new Set([...list].sort((a,b)=>(n[b]||0)-(n[a]||0)).slice(0,6));show=list.filter(c=>top.has(c)||c===F.category)}
   const more=show.length<list.length?`<button type="button" class="chip newcat" data-act="catall">${list.length-show.length} more</button>`:"";
   return (list.length?chipGroup("category",show,F.category,true,more+(naming?"":`<button type="button" class="chip newcat" data-act="catnew">+ New category</button>`)):"")+
-    (naming?`<div class="field"><label for="fnewcat">New ${inc?"income":"spending"} category</label><div class="newcatrow"><input class="inp" id="fnewcat" maxlength="40" autocomplete="off" autocapitalize="sentences" placeholder="${inc?"e.g. Side hustle":"e.g. Pets"}" value="${esc(F.newCat||"")}"><button type="submit" class="btn primary">Add</button></div>${list.length?`<button type="button" class="linkbtn" data-act="catnewx" style="align-self:flex-start">Cancel</button>`:""}</div>`:"")}
+    (naming?`<div class="field"><label for="fnewcat">New ${inc?"income":"spending"} category</label><div class="newcatrow"><input class="inp" id="fnewcat" maxlength="40" autocomplete="off" autocapitalize="sentences" placeholder="${inc?"e.g. Side hustle":"e.g. Pets"}" value="${esc(F.newCat||"")}"><button type="button" class="btn primary" data-act="catsave">Add</button></div>${list.length?`<button type="button" class="linkbtn" data-act="catnewx" style="align-self:flex-start">Cancel</button>`:""}</div>`:"")}
 const focusNewCat=()=>{const i=$("#fnewcat");if(i)i.focus()};
 async function addCatFromSheet(){readForm();const r=newCatCheck(F.newCat,F.type,cats());
   if(r.err){F.err=r.err;drawSheet();focusNewCat();return}
   const name=r.name||r.existing,f=F,typed=F.newCat;
   /* move on straight away; the save finishes in the background and comes back here only if it fails */
   Object.assign(F,{category:name,newCat:null,err:"",dup:null,dupOk:null});F.touched.category=true;drawSheet();
-  if(r.existing)return;
+  if(r.existing)return true;
   const doc={name,kind:f.type,essential:false,budget:0,role:""},c=JSON.parse(JSON.stringify(S.cfg));c.categories.push(doc);
   try{await S.db.doc("app/config").set(c);
     /* an unsaved Settings draft holds its own list: without this, saving that draft would remove the new category */
     if(S.draft&&Array.isArray(S.draft.categories)&&!S.draft.categories.some(x=>x.name===name)){S.draft.categories.push(Object.assign({},doc));if(S.draftDirty)LS.set("mt.sdraft",S.draft)}
-    toast(`${name} added`)}
+    toast(`${name} added`);return F===f}
   catch(e){if(F===f){Object.assign(F,{category:"",newCat:typed,err:dbMsg(e)});drawSheet()}else toast(dbMsg(e))}}
 let _stepPrev=null;function stepAnim(){const cur=W?W.step:null;let r="";
   const key="w:"+cur,open=!!$("#sheetHost .sheet");if(open&&_stepPrev&&_stepPrev[0]===key[0]&&_stepPrev!==key&&!RM()){r=+key.slice(2)>+_stepPrev.slice(2)?" fwd":" back"}_stepPrev=key;return r}
 function stepBar(n,of){return `<div class="steps" aria-label="Step ${n} of ${of}">${Array.from({length:of},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("")}</div>`}
 const CAT_Q={Expense:"Category",Income:"What kind of income?"};
-const typeLabel=t=>({"IOU out":"I lent","IOU in":"I borrowed"})[t]||t;
+/* an IOU is saved as money out or money in; these say which, in plain words */
+const IOUS=[["lent","I lent","IOU out"],["repaid","They paid me back","IOU in"],["borrowed","I borrowed","IOU in"],["paid","I paid them back","IOU out"]];
 /* a bill or pay from Coming up already knows everything but the amount, so the rest waits behind Change */
 const leanTx=()=>!!F.rec&&!F.id&&!F.more&&!!(F.type==="Transfer"?F.to&&F.account:F.type.startsWith("IOU")?F.person:F.category);
 function hintHtml(){const v=parseAmt(F.hintAmt);return F.rec&&!F.id&&v>0&&!String(F.amount||"").trim()?`<div><button type="button" class="chip ghost" data-act="usehint">Use ${esc(money(v))}</button></div>`:""}
@@ -4577,8 +4579,8 @@ function drawSheet(){
       ${isCard(F.to)?`<p class="hint" style="margin:0">Paying off ${esc(F.to)}. This isn't counted as spending, because your purchases already were.</p>`:""}`
     :t.startsWith("IOU")?`<div class="field"><label for="fperson">Who with?</label><input class="inp" id="fperson" list="ppl" autocomplete="off" placeholder="Their name" value="${esc(F.person)}"><datalist id="ppl">${persons.map(p=>`<option value="${esc(p)}">`).join("")}</datalist>
       ${persons.length?`<div class="chips cwrap" style="margin-top:8px">${persons.slice(0,8).map(p=>`<button type="button" class="chip ghost" data-f="person" data-v="${esc(p)}" aria-pressed="${p===F.person}">${esc(p)}</button>`).join("")}</div>`:""}</div>`:"";
-  const lean=leanTx(),body=`${lean?"":`<div class="seg" role="group" aria-label="Type">${TYPES.map(x=>`<button type="button" data-f="type" data-v="${x}" aria-pressed="${x===t}">${typeLabel(x)}</button>`).join("")}</div>`}
-     ${lean||t==="Expense"||t==="Income"?"":`<div class="hint" style="margin:0">${TYPE_HINT[t]}</div>`}
+  const lean=leanTx(),body=`${lean?"":`<div class="seg" role="group" aria-label="Type">${TYPES.slice(0,4).map(x=>{const iou=x==="IOU out";return `<button type="button" data-f="type" data-v="${x}" aria-pressed="${iou?t.startsWith("IOU"):x===t}">${iou?"IOU":x}</button>`}).join("")}</div>`}
+     ${lean||t==="Expense"||t==="Income"?"":`${t.startsWith("IOU")?`<div class="chips cwrap" role="group" aria-label="What happened">${IOUS.map(([k,l])=>`<button type="button" class="chip" data-f="iou" data-v="${k}" aria-pressed="${F.iou===k}">${l}</button>`).join("")}</div>`:""}<div class="hint" style="margin:0">${TYPE_HINT[t]}</div>`}
      <div class="amountin"><span>${esc(sym())}</span><input id="famt" inputmode="decimal" autocomplete="off" placeholder="${esc(F.hintAmt||"0.00")}" value="${esc(F.amount)}" aria-label="Amount"></div>${hintHtml()}
      ${lean?"":`${what}
      <div class="field"><label for="fdesc">${t==="Expense"?"Where or what":"Description"} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">(optional)</span></label><input class="inp" id="fdesc" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="${t==="Expense"?(AU()?"e.g. Coles, Opal top-up":"e.g. Groceries, Bus fare"):t==="Income"?"e.g. Work":"e.g. Dinner"}" value="${esc(F.desc)}">
@@ -4591,6 +4593,7 @@ function drawSheet(){
    <div class="sh"><h2>${title}</h2><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>
    ${F.rec&&F.due&&F.due!==today()?`<p class="small muted" style="margin:-4px 0 0">${F.due<today()?`Was due ${dayLabel(F.due)}, so it's dated today, when you paid.`:`Due ${dayLabel(F.due)}. Paying early is fine; it's dated today.`} You can change the date below.</p>`:""}
    ${F.rec&&!F.id?`<p style="margin:-2px 0 0"><button type="button" class="linkbtn" data-act="skipfromsheet">Not this time? Skip it</button></p>`:""}
+   ${F.waiting?`<div><button type="button" class="chip ghost" data-act="txdraft">Continue unsaved ${esc([F.waiting.desc,parseAmt(F.waiting.amount)>0?money(parseAmt(F.waiting.amount)):""].filter(Boolean).join(" · "))}</button></div>`:""}
    ${F.restored?`<div class="nudge" style="padding:8px 10px 8px 12px"><p class="small">Picked up your unsaved entry.</p><button type="button" class="btn sm" data-act="txfresh">Start fresh</button></div>`:""}
    <div class="stepbody txbody">${body}</div>
    <div class="txfoot">${F.err?`<p class="err" role="alert" style="margin:0">${esc(F.err)}</p>`:""}
@@ -4615,6 +4618,10 @@ function billMatch(d,used){if(!["Expense","Transfer"].includes(d.type)&&!(used&&
     const win={week:3,fortnight:5}[r.cadence]||10,gap=Math.abs(Math.round((dd-Date.parse(u.d+"T00:00:00Z"))/864e5));if(gap>win&&!(u.overdue&&d.date>=u.d&&gap<=31))return false;
     const want=+r.amount||0;if(r.card)return true;return want>0&&Math.abs(d.amount-want)<=Math.max(1,want*0.2)});
   if(!c.length)return null;return c.sort((a,b)=>Math.abs(dd-Date.parse(a.d+"T00:00:00Z"))-Math.abs(dd-Date.parse(b.d+"T00:00:00Z")))[0]}
+/* Save with a new category typed makes the category first; an empty name box is dropped */
+function submitTx(again){readForm();const any=cats().some(c=>c.kind===F.type),cat=F.type==="Income"||F.type==="Expense";
+  if(cat&&((F.newCat||"").trim()||!any))return once("tx",async()=>{if(await addCatFromSheet())await saveTx(again)});
+  F.newCat=null;return once("tx",()=>saveTx(again))}
 async function saveTx(again){
   readForm();
   const amt=r2(parseAmt(F.amount));
@@ -4648,7 +4655,7 @@ async function saveTx(again){
     buzz();
     if(linked){const key=linked.key,cr=data.created;toastUndo(`Saved as the ${linked.r.desc} payment due ${shortDate(linked.d)}`,async()=>{const x=S.tx.find(y=>y.rec===key&&y.created===cr);if(!x)return;const o=Object.assign({},x);delete o.rec;delete o.id;await S.db.doc("tx/"+x.id).set(o);return"Unlinked. The bill is still due"})}
     else toast(F.id?"Changes saved":"Saved");
-    if(again){const keep={type:t,account:F.account,date:F.date};openTx(keep)}else{F=null;drawSheet()}
+    if(again){const keep={type:t,account:F.account,date:F.date};if(F.iou)keep.iou=F.iou;openTx(keep)}else{F=null;drawSheet()}
   }catch(e){F.err=dbMsg(e);drawSheet()}
 }
 /* CSV cell: quote when needed, and stop text such as "=HYPERLINK(…)" from a bank description running as a formula in Excel */
@@ -5251,7 +5258,9 @@ document.addEventListener("click",async e=>{
   if(wb&&W&&wb.closest("#setupform")){e.preventDefault();readSetup();if(wb.dataset.w)W[wb.dataset.w]=wb.dataset.v;else{const g=W[wb.dataset.wm];g[wb.dataset.v]=!g[wb.dataset.v]}W.err="";drawSetup();return}
   const fb=e.target.closest("[data-f]");
   if(fb&&F&&fb.closest("#txform")){e.preventDefault();readForm();const k=fb.dataset.f,v=fb.dataset.v;F[k]=v;F.touched[k]=true;F.err="";F.dup=null;F.dupOk=null;
-    if(k==="type"){F.category="";F.newCat=null;F.allCats=false;F.touched.category=false;if(v!=="Transfer")F.to=""}
+    if(k==="type"){F.category="";F.newCat=null;F.allCats=false;F.touched.category=false;F.iou=v==="IOU out"?"lent":"";if(v!=="Transfer")F.to=""}
+    if(k==="iou")F.type=IOUS.find(x=>x[0]===v)[2];
+    if(k==="category")F.newCat=null;
     if(k==="account"&&F.to===v)F.to="";
     if(k==="category"&&!F.touched.account&&!F.id&&!F.rec){const la=lastAccountFor(v);if(la)F.account=la}
     drawSheet();return}
@@ -5271,7 +5280,8 @@ document.addEventListener("click",async e=>{
     case "quick":{readForm();const x=usualList(F.type).find(x=>x.desc===a.dataset.d);if(x){useUsual(x,true);drawSheet();if(!F.amount){const i=$("#famt");if(i)i.focus({preventScroll:true})}}break}
     case "dtoday":readForm();F.date=today();drawSheet();break;
     case "dyest":readForm();F.date=addDays(today(),-1);drawSheet();break;
-    case "saveagain":e.preventDefault();once("tx",()=>saveTx(true));break;
+    case "saveagain":e.preventDefault();submitTx(true);break;
+    case "catsave":if(F)once("cat",addCatFromSheet);break;
     case "del":
       if(!F.armed){readForm();F.armed=true;drawSheet();return}
       try{const t0=S.tx.find(x=>x.id===F.id);await S.db.doc("tx/"+F.id).delete();await skipAutoInterest(t0).catch(()=>false);toast("Deleted");F=null;drawSheet()}catch(err){F.err=dbMsg(err);F.armed=false;drawSheet()}break;
@@ -5399,6 +5409,7 @@ document.addEventListener("click",async e=>{
     case "goalnew":openGoal(null);break;
     case "goaledit":openGoal(+a.dataset.i);break;
     case "gdel":if(!G.armed){readGoal();G.armed=true;drawGoal();return}saveGoal(true);break;
+    case "txdraft":{const d=LS.get("mt.txdraft");if(d){F=Object.assign(d,{restored:true,at:0,waiting:null});drawSheet()}break}
     case "txfresh":LS.set("mt.txdraft",null);F=null;openTx({});break;
     case "yfresh":LS.set("mt.storydraft",null);Y={step:1,text:"",items:[],unparsed:[],err:""};drawStory();break;
     case "yex":{const ta=$("#ytext");Y.text=STORY_EXAMPLE;if(ta){ta.value=STORY_EXAMPLE;ta.focus()}break}
@@ -5513,7 +5524,7 @@ document.addEventListener("change",e=>{if(G&&e.target.closest&&e.target.closest(
 /* card digits are cut to the last 4 as they're typed or pasted; saved here too, because changing the box from code can stop its change event */
 document.addEventListener("input",e=>{const el=e.target,k=el.dataset&&el.dataset.s;if(!k||!S.draft||!/^accounts\.\d+\.last4$/.test(k))return;const v=cleanLast4(el.value);if(el.value!==v)el.value=v;setPath(S.draft,k,v);markDraft()});
 document.addEventListener("input",e=>{if(V&&e.target.closest&&e.target.closest("#valform")){readVal();const t=$("#vtot");if(t)t.textContent=money(valTotal())}});
-document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="txform"){if(F&&(F.newCat!=null||((F.type==="Income"||F.type==="Expense")&&!cats().some(c=>c.kind===F.type)))){readForm();once("cat",addCatFromSheet)}else once("tx",()=>saveTx(false))}if(e.target.id==="catrenform")once("catren",saveCatRename);if(e.target.id==="acctrenform")once("acctren",saveAcctRen);if(e.target.id==="propform")once("prop",saveProp);if(e.target.id==="tripform")once("trip",tripSave);if(e.target.id==="wkform")once("wk",wkSave);if(e.target.id==="pauseform")once("pause",savePause);if(e.target.id==="valform")once("val",saveVal);if(e.target.id==="goalform")once("goal",()=>saveGoal(false));if(e.target.id==="gqform")saveGoalQuick();if(e.target.id==="mbform")saveMatch();if(e.target.id==="storyform"){if(Y&&Y.step<3)storyNext();else if(Y)applyStory()}if(e.target.id==="setupform"){if(W&&W.step<6)setupNext();else saveSetup()}});
+document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="txform"){if(F){const a=document.activeElement;if(a&&a.id==="fnewcat")once("cat",addCatFromSheet);else submitTx(false)}}if(e.target.id==="catrenform")once("catren",saveCatRename);if(e.target.id==="acctrenform")once("acctren",saveAcctRen);if(e.target.id==="propform")once("prop",saveProp);if(e.target.id==="tripform")once("trip",tripSave);if(e.target.id==="wkform")once("wk",wkSave);if(e.target.id==="pauseform")once("pause",savePause);if(e.target.id==="valform")once("val",saveVal);if(e.target.id==="goalform")once("goal",()=>saveGoal(false));if(e.target.id==="gqform")saveGoalQuick();if(e.target.id==="mbform")saveMatch();if(e.target.id==="storyform"){if(Y&&Y.step<3)storyNext();else if(Y)applyStory()}if(e.target.id==="setupform"){if(W&&W.step<6)setupNext();else saveSetup()}});
 document.addEventListener("change",e=>{
   const el=e.target;
   if(el.id==="plog"&&P){readProp();drawProp()}
