@@ -79,9 +79,9 @@ test("a pasted card number is cut down before the settings draft is stored", () 
 test("the screens draw: digits on the card, filters, escaped names, and an account with no digits", () => {
   setup(TX, [{ name: "A<b>", kind: "everyday", opening: 0 }]);
   const home = get("cardsHome")();
-  assert.equal((home.match(/class="gcard"/g) || []).length, 5);
+  assert.equal((home.match(/class="bcard"/g) || []).length, 5);
   assert.match(home, /•••• 0123/);
-  assert.match(home, /class="gcards scrollx"/, "scrollx stops a swipe between cards from going Back");
+  assert.match(home, /class="bcards scrollx"/, "scrollx stops a swipe between cards from going Back");
   assert.ok(!home.includes("A<b>"));
   S.cardf = "in";
   const all = get("vCards")();
@@ -113,4 +113,14 @@ test("white text is readable on every bank colour and theme colour", () => {
     const r = 1.05 / (0.2126 * L[0] + 0.7152 * L[1] + 0.0722 * L[2] + 0.05);
     assert.ok(r >= 4.5, `${t} is ${r.toFixed(2)}:1`);
   }
+});
+
+test("the cards' styles don't reach other screens", () => {
+  const css = html.slice(html.indexOf("/* glass bank cards:"), html.indexOf(".efdone{position:relative"));
+  const mine = new Set([...css.matchAll(/\.(bc[a-z]+)/g)].map((x) => x[1]));
+  for (const x of css.matchAll(/\.([a-z][\w-]*)/g)) assert.ok(mine.has(x[1]), `.${x[1]} isn't one of the card classes`);
+  setup(TX);
+  S.cfg.goals = [{ id: "g1", name: "Trip", target: 100, saved: 10 }];
+  const goals = get("vGoalsList")();
+  for (const c of mine) assert.ok(!new RegExp(`class="[^"]*\\b${c}\\b`).test(goals), c);
 });

@@ -844,27 +844,27 @@ body.pinon{overflow:hidden}body.pinon #app,body.pinon nav.tabs,body.pinon #sheet
 .nwhero .nwmore{top:14px;right:14px;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:1}
 .nwhero.bad{background:linear-gradient(140deg,color-mix(in srgb,var(--neg) 80%,#fff),var(--neg))}
 /* glass bank cards: layered gradients rather than backdrop blur, which would stutter while the row scrolls */
-.gcards{display:flex;gap:12px;margin:0 -16px;padding:2px 16px 16px;scroll-snap-type:x mandatory;scroll-padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.gcards::-webkit-scrollbar{display:none}
-.gcards .gcard{flex:0 0 min(86%,330px);scroll-snap-align:start}
-.gcard{--tint:var(--accent);position:relative;overflow:hidden;isolation:isolate;box-sizing:border-box;display:flex;flex-direction:column;width:100%;min-height:196px;padding:16px 18px 14px;text-align:left;font:inherit;color:#FFFFFF;border-radius:20px;border:1px solid rgba(255,255,255,.2);
+.bcards{display:flex;gap:12px;margin:0 -16px;padding:2px 16px 16px;scroll-snap-type:x mandatory;scroll-padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.bcards::-webkit-scrollbar{display:none}
+.bcards .bcard{flex:0 0 min(86%,330px);scroll-snap-align:start}
+.bcard{--tint:var(--accent);position:relative;overflow:hidden;isolation:isolate;box-sizing:border-box;display:flex;flex-direction:column;width:100%;min-height:196px;padding:16px 18px 14px;text-align:left;font:inherit;color:#FFFFFF;border-radius:20px;border:1px solid rgba(255,255,255,.2);
   background:linear-gradient(140deg,color-mix(in srgb,var(--tint) 38%,#0B0F18) 0%,color-mix(in srgb,var(--tint) 20%,#0B0F18) 100%);box-shadow:0 14px 26px -16px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 0 rgba(255,255,255,.08)}
-button.gcard{cursor:pointer;transition:transform .16s ease-out}
-button.gcard:active{transform:scale(.98)}
-.gcard::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.1) 0%,rgba(255,255,255,.02) 38%,rgba(255,255,255,.12) 39%,rgba(255,255,255,0) 66%)}
-.gcard .gtop,.gcard .gnum,.gcard .gfoot{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.gcard .gbank{font-weight:700;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gcard .gkind{flex:none;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2)}
-.gcard .gnum{margin:14px 0 auto;font-size:15px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
-.gcard .gchip{width:34px;height:25px;border-radius:6px;flex:none;background:linear-gradient(90deg,transparent 32%,rgba(0,0,0,.28) 32% 35%,transparent 35% 65%,rgba(0,0,0,.28) 65% 68%,transparent 68%),linear-gradient(transparent 47%,rgba(0,0,0,.28) 47% 52%,transparent 52%),linear-gradient(135deg,#F1DFA6,#B8965A)}
-.gcard .glab{font-size:12px;margin-top:12px}
-.gcard .gbal{font-family:var(--display);font-weight:700;font-size:28px;line-height:1.15;letter-spacing:-.02em}
-.gcard .gfoot{justify-content:flex-start;gap:18px;font-size:13px;margin-top:6px}
-.gcard .gfoot b{font-weight:700}
-.gadd{margin:-4px 2px 0}
-.ghead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 2px 10px}
-.ghead h2{margin:0}
-@media (prefers-reduced-motion:reduce){button.gcard{transition:none}button.gcard:active{transform:none}}
+button.bcard{cursor:pointer;transition:transform .16s ease-out}
+button.bcard:active{transform:scale(.98)}
+.bcard::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.1) 0%,rgba(255,255,255,.02) 38%,rgba(255,255,255,.12) 39%,rgba(255,255,255,0) 66%)}
+.bcard .bctop,.bcard .bcnum,.bcard .bcfoot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bcard .bcbank{font-weight:700;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bcard .bckind{flex:none;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2)}
+.bcard .bcnum{margin:14px 0 auto;font-size:15px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.bcard .bcchip{width:34px;height:25px;border-radius:6px;flex:none;background:linear-gradient(90deg,transparent 32%,rgba(0,0,0,.28) 32% 35%,transparent 35% 65%,rgba(0,0,0,.28) 65% 68%,transparent 68%),linear-gradient(transparent 47%,rgba(0,0,0,.28) 47% 52%,transparent 52%),linear-gradient(135deg,#F1DFA6,#B8965A)}
+.bcard .bclab{font-size:12px;margin-top:12px}
+.bcard .bcbal{font-family:var(--display);font-weight:700;font-size:28px;line-height:1.15;letter-spacing:-.02em}
+.bcard .bcfoot{justify-content:flex-start;gap:18px;font-size:13px;margin-top:6px}
+.bcard .bcfoot b{font-weight:700}
+.bcadd{margin:-4px 2px 0}
+.bchead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 2px 10px}
+.bchead h2{margin:0}
+@media (prefers-reduced-motion:reduce){button.bcard{transition:none}button.bcard:active{transform:none}}
 .efdone{position:relative;overflow:hidden;isolation:isolate}
 .efdone>*:not(.cf){position:relative;z-index:1}
 .efdone .cf{z-index:0}
@@ -3453,18 +3453,18 @@ function cardTotals(bal){bal=bal||balances();let have=0,owed=0;for(const a of ba
 const CARDTINT={everyday:"#3B7BFF",savings:"#14A58F",credit:"#8F5CF7"};
 /* o: {tint,bank,kind,num,say,label,amt,flow,act}; with act it's a button, otherwise just the picture */
 function glassHtml(o){const tag=o.act?"button":"div";
-  return `<${tag} class="gcard"${o.tint?` style="--tint:${o.tint}"`:""}${o.act?` ${o.act} aria-label="${esc(`${o.say}. ${o.label} ${money(o.amt)}. Income ${money0(o.flow.inc)}, spent ${money0(o.flow.out)} in ${mLong(S.month)}`)}"`:""}>
-    <span class="gtop"><span class="gbank">${esc(o.bank)}</span><span class="gkind">${esc(o.kind)}</span></span>
-    <span class="gnum"><span class="gchip" aria-hidden="true"></span><span>${esc(o.num)}</span></span>
-    <span class="glab">${esc(o.label)}</span><span class="gbal num">${money(o.amt)}</span>
-    <span class="gfoot num"><span>Income <b>${money0(o.flow.inc)}</b></span><span>Spent <b>${money0(o.flow.out)}</b></span></span></${tag}>`}
+  return `<${tag} class="bcard"${o.tint?` style="--tint:${o.tint}"`:""}${o.act?` ${o.act} aria-label="${esc(`${o.say}. ${o.label} ${money(o.amt)}. Income ${money0(o.flow.inc)}, spent ${money0(o.flow.out)} in ${mLong(S.month)}`)}"`:""}>
+    <span class="bctop"><span class="bcbank">${esc(o.bank)}</span><span class="bckind">${esc(o.kind)}</span></span>
+    <span class="bcnum"><span class="bcchip" aria-hidden="true"></span><span>${esc(o.num)}</span></span>
+    <span class="bclab">${esc(o.label)}</span><span class="bcbal num">${money(o.amt)}</span>
+    <span class="bcfoot num"><span>Income <b>${money0(o.flow.inc)}</b></span><span>Spent <b>${money0(o.flow.out)}</b></span></span></${tag}>`}
 function glassCard(a,tap){const b=bankOf(a),n=cleanLast4(a.last4),v=balances()[a.name]||0,cr=a.kind==="credit";
   return glassHtml({tint:(b&&b.bg)||CARDTINT[a.kind]||CARDTINT.everyday,bank:a.name,kind:(KINDS.find(k=>k[0]===a.kind)||KINDS[0])[1],num:n?"•••• "+n:"••••",say:a.name+(n?", ending "+n:""),
     label:cr?(v>0.005?"In credit":"You owe"):"Balance",amt:cr?Math.abs(v):v,flow:cardFlow([a.name],S.month),act:tap?`data-act="acct" data-a="${esc(a.name)}"`:""})}
 function glassAll(tap){const L=bankCards();
   return glassHtml({bank:"All cards",kind:"Combined",num:`${L.length} cards`,say:`All ${L.length} cards combined`,label:cardTotals().owed>0.005?"Balance after what you owe":"Total balance",amt:cardTotals().net,flow:cardFlow(L.map(a=>a.name),S.month),act:tap?'data-act="allcards"':""})}
 function cardsHome(){const L=bankCards();if(!L.length)return"";
-  return `<section><div class="ghead"><h2>Your cards</h2><span class="small muted">${mLong(S.month)}</span></div><div class="gcards scrollx">${L.length>1?glassAll(true):""}${L.map(a=>glassCard(a,true)).join("")}</div></section>`}
+  return `<section><div class="bchead"><h2>Your cards</h2><span class="small muted">${mLong(S.month)}</span></div><div class="bcards scrollx">${L.length>1?glassAll(true):""}${L.map(a=>glassCard(a,true)).join("")}</div></section>`}
 /* the month's transactions with All / Income / Expenses, shared by one card and all cards */
 function cardTxs(txs){const f=S.cardf||"all",list=f==="in"?txs.filter(t=>t.type==="Income"):f==="out"?txs.filter(t=>t.type==="Expense"):txs;
   return `<section class="card"><div class="head"><h2>Transactions</h2><span class="small muted">${list.length}</span></div>
@@ -3496,7 +3496,7 @@ function vAcct(){
     if(t.account===a.name){if(t.type==="Income"||t.type==="IOU in")inn+=v;else{out+=v;if(t.type==="Expense"){spend+=v;byCat[t.category]=(byCat[t.category]||0)+v}}}else inn+=v}
   const ACT=(act,label,cls)=>`<button class="btn${cls?" "+cls:""}" data-act="${act}" data-a="${esc(a.name)}">${label}</button>`;
   const glass=isBankCard(a);
-  let h=glass?glassCard(a)+(cleanLast4(a.last4)?"":`<p class="gadd"><button class="linkbtn" data-act="gosettings" data-sec="accounts">Add the last 4 digits of this card</button></p>`):"";
+  let h=glass?glassCard(a)+(cleanLast4(a.last4)?"":`<p class="bcadd"><button class="linkbtn" data-act="gosettings" data-sec="accounts">Add the last 4 digits of this card</button></p>`):"";
   if(card){const ow=Math.max(0,-now),lim=+a.limit||0,due=+a.dueDay?nextDue(+a.dueDay):"",rate=+a.rate||0;
     h+=`<section class="card acchero">${bankBadge(a)?`<div>${bankBadge(a)}</div>`:""}
       ${lim?`<div class="limitbar"><i style="width:${Math.min(100,ow/lim*100).toFixed(1)}%"></i></div><div class="small muted num" style="display:flex;justify-content:space-between"><span>${money0(Math.max(0,lim-ow))} available</span><span>${money0(lim)} limit</span></div>`:""}
