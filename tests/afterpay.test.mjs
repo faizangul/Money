@@ -61,7 +61,7 @@ test("skipping a payment saves it on the purchase", async () => {
 });
 
 test("safe to spend counts the payment due before payday, not the ones after", () => {
-  setup();
+  setup(shoes(), [{ id: "pay", date: addDays(today, -4), type: "Income", amount: 2000, account: "Everyday", category: "Salary", desc: "Pay", rec: "p1@" + addDays(today, -4) }]); // last pay is in
   const bills = JSON.parse(JSON.stringify(safeCalc().bills));
   const ap = bills.filter((b) => b.name === "Afterpay · Shoes");
   assert.equal(ap.length, 1);
