@@ -305,7 +305,7 @@ window.claude={use:async n=>n==="db"?(await secretsReady,await ready?db:null):n=
 if("serviceWorker" in navigator&&location.protocol==="https:"){
 /* Tells people when a newer version is ready. BUILD must match the number in CACHE in sw.js (a test checks it).
    The page never reloads by itself, because someone could be halfway through an entry. */
-const BUILD=75;
+const BUILD=76;
 const offerUpdate=async()=>{
   if(document.getElementById("updbar"))return;
   let v=0;
@@ -367,8 +367,8 @@ window.addEventListener("load",()=>{
 .greet b{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:-.01em}
 .greet span{font-size:13px;color:var(--muted)}
 .nudge{display:flex;align-items:center;gap:12px;background:var(--accent-soft);border-radius:12px;padding:12px 12px 12px 14px;font-size:14px}
+.nudge.calm{background:var(--surface);border:1px solid var(--line)}
 .nudge.warn{background:var(--warn-soft)}
-.nudge.bad{background:var(--neg-soft)}
 .nudge p{margin:0;flex:1;min-width:0}
 .nudge .x{width:28px;height:28px;font-size:15px;background:transparent;flex:none}
 .swatches{display:flex;gap:10px;flex-wrap:wrap}
@@ -424,6 +424,7 @@ header.top h1{font-family:var(--display);font-weight:700;font-size:22px;letter-s
 @media (hover:hover) and (pointer:fine){.monthsw button:hover{background:var(--sunk);color:var(--ink)}}
 .monthsw button:disabled{opacity:.3;cursor:default}
 .monthsw span{font-weight:600;font-size:14px;min-width:84px;text-align:center}
+@media (max-width:389px){header.top{gap:8px}.monthsw span{min-width:70px;font-size:13.5px}header.top h1{font-size:20px}}
 
 main{display:flex;flex-direction:column;gap:14px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
@@ -438,7 +439,6 @@ main{display:flex;flex-direction:column;gap:14px}
 .hero{background:var(--accent);color:var(--accent-ink);border:0;padding:18px 18px 16px}
 .hero .eyebrow{color:inherit;opacity:.8}
 .hero .big{font-family:var(--display);font-weight:700;font-size:44px;line-height:1.05;letter-spacing:-.02em;margin:6px 0 12px}
-.hero.bad{background:var(--neg);color:var(--surface)}
 .hero .split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);padding-top:12px}
 .hero .split div{min-width:0}
 .hero .split b{display:block;font-size:16px;font-weight:600}
@@ -452,7 +452,7 @@ main{display:flex;flex-direction:column;gap:14px}
 .row .main .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .main .s{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
-.amt.in{color:var(--pos)} .amt.neg{color:var(--neg)} .amt.mv{color:var(--muted)} .amt.sv{color:color-mix(in srgb,var(--c4) 70%,var(--ink))}
+.amt.in{color:var(--pos)} .amt.neg{color:var(--ink)} .amt.short{color:var(--neg)} .amt.mv{color:var(--muted)} .amt.sv{color:color-mix(in srgb,var(--c4) 70%,var(--ink))}
 .row.total{font-weight:700}
 .row.total .main{font-weight:700}
 .tx{cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;padding-inline:0}
@@ -478,7 +478,7 @@ main{display:flex;flex-direction:column;gap:14px}
 /* bars */
 .bar{height:8px;border-radius:99px;background:var(--sunk);position:relative;overflow:hidden;margin-top:6px}
 .bar i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--accent)}
-.bar i.over{background:var(--neg)}
+.bar i.over{background:var(--warn)}
 .bar i.near{background:var(--warn)}
 .bar .pace{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.35}
 .stack{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--sunk);gap:2px}
@@ -828,8 +828,8 @@ body.pinon{overflow:hidden}body.pinon #app,body.pinon nav.tabs,body.pinon #sheet
 .nwhero::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.14) 46%,rgba(255,255,255,0) 60%),radial-gradient(circle at 0% 110%,color-mix(in srgb,var(--accent) 50%,#fff) 0%,transparent 45%);opacity:.9;z-index:-1;pointer-events:none}
 .nwhero .split{border-top:0;gap:8px;padding-top:0}
 .nwhero .split>div{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.26);-webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);border-radius:14px;padding:10px 10px 9px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.hfoot{display:flex;justify-content:center;gap:28px;padding:6px 0}
 .nwhero .nwmore{top:14px;right:14px;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:1}
-.nwhero.bad{background:linear-gradient(140deg,color-mix(in srgb,var(--neg) 80%,#fff),var(--neg))}
 /* glass bank cards: layered gradients rather than backdrop blur, which would stutter while the page scrolls */
 /* stacked like a wallet: each card shows its top strip, and the last one is shown in full */
 .bcstack{display:flex;flex-direction:column}
@@ -884,7 +884,7 @@ button.bcard:active{transform:scale(.98)}
 .hlist{display:flex;flex-direction:column;gap:8px}
 .htile{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 8px;background:var(--surface);border:1px solid var(--line);border-radius:16px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .2s,opacity .2s;position:relative}
 .htile.off{opacity:.55}
-.htile.off .ht{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--muted) 60%,transparent)}
+.htile.off .ht{;text-decoration-color:color-mix(in srgb,var(--muted) 60%,transparent)}
 .htile.lift{transition:box-shadow .2s;box-shadow:0 16px 34px -14px rgba(0,0,0,.45);z-index:5;cursor:grabbing;scale:1.03}
 .hgrip{width:34px;height:34px;display:grid;place-items:center;color:var(--muted);flex:none}
 .hgrip svg{width:20px;height:20px}
@@ -894,7 +894,6 @@ button.bcard:active{transform:scale(.98)}
 .hsw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.3,1.4,.5,1)}
 .hsw[aria-pressed="true"]{background:var(--accent)}
 .hsw[aria-pressed="true"]::after{transform:translateX(18px)}
-.hlock{opacity:.6;pointer-events:none;transform:scale(.98)}
 @media (prefers-reduced-motion:reduce){.hsec,.htile,.hsw::after{transition:none}}
 .nudge.stack{flex-wrap:wrap}.nudge.stack p{flex-basis:100%;margin-bottom:2px}
 .fit{border-radius:16px;padding:14px;background:var(--sunk);display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);transition:background .25s,border-color .25s}
@@ -964,17 +963,17 @@ details.more[open] summary{margin-bottom:10px}
 .calc{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:54px;padding:4px 1px;border:0;border-radius:9px;background:var(--sunk);color:var(--ink);font:inherit;overflow:hidden}
 .calc{transition:transform 120ms cubic-bezier(.23,1,.32,1)}.calc:not(.pad):active{transform:scale(.95);opacity:1}
 .calc .num.zero{color:var(--muted)}.calc .num.exp{opacity:.62;font-style:italic}
-.calsum{grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 6px}.calsum .pos{color:var(--pos)}.calsum .neg{color:var(--neg)}
-.daynet{font-size:17px;font-variant-numeric:tabular-nums}.daynet.pos{color:var(--pos)}.daynet.neg{color:var(--neg)}
+.calsum{grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 6px}.calsum .pos{color:var(--pos)}.calsum .neg{color:var(--ink)}
+.daynet{font-size:17px;font-variant-numeric:tabular-nums}.daynet.pos{color:var(--pos)}.daynet.neg{color:var(--ink)}
 .calc .dots i.sh,.callegend i.sh{width:10px;height:3px;border-radius:2px;background:var(--ink);opacity:.55;align-self:center}.calc.sel .num.exp{opacity:.85}
 .rowtap{cursor:pointer;border-radius:8px}.rowtap:active{opacity:.6}.rowtap:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .calc.pad{background:none}.calc b{font-size:13px}.calc .num{font-size:10px;line-height:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.calc .out{color:var(--neg)}.calc .in{color:var(--pos)}
+.calc .out{color:var(--muted)}.calc .in{color:var(--pos)}
 .calc.today{box-shadow:inset 0 0 0 2px var(--accent)}.calc.sel{background:var(--accent);color:var(--accent-ink)}.calc.sel .out,.calc.sel .in{color:inherit}
 .calc .dots,.callegend{display:flex;gap:3px;justify-content:center}.callegend{gap:12px;justify-content:flex-start;margin:0 0 6px}
 .calc .dots i,.callegend i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--warn);margin-right:4px}.calc .dots i{margin:0}
 .calc .dots i.in,.callegend i.in{background:var(--pos)}.calc .dots i.mv,.callegend i.mv{background:var(--c2)}.calc.sel .dots i{box-shadow:0 0 0 1px var(--accent-ink)}
-.tripbar{height:8px;border-radius:99px;background:var(--sunk);overflow:hidden;margin:6px 0 2px}.tripbar i{display:block;height:100%;background:var(--accent);border-radius:inherit}.tripbar i.over{background:var(--neg)}
+.tripbar{height:8px;border-radius:99px;background:var(--sunk);overflow:hidden;margin:6px 0 2px}.tripbar i{display:block;height:100%;background:var(--accent);border-radius:inherit}.tripbar i.over{background:var(--warn)}
 .cardtag{display:inline-block;vertical-align:middle;position:relative;top:-1px;line-height:14px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:color-mix(in srgb,var(--c3) 20%,transparent);color:var(--ink)}
 .tdot{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:15px;background:color-mix(in srgb,var(--g) 22%,transparent);color:color-mix(in srgb,var(--g) 72%,var(--ink))}
 .tdot svg{width:17px;height:17px}
@@ -1412,8 +1411,8 @@ function safeHtml(){const c=safeCalc();if(!c.cash.length)return"";const tot=Math
   return `<button class="card safe" data-act="safe"><div class="head"><span class="eyebrow">Safe to spend until ${safeLabel(c)}</span><span class="small muted">Details ›</span></div>
     <div class="num" style="font-family:var(--display);font-weight:700;font-size:34px;line-height:1.1;margin:4px 0 2px${c.safe<0?";color:var(--neg)":""}" data-cnt="${c.safe}">${money0(c.safe)}</div>
     <div class="small">${c.due&&c.safe>=0?`${payLate(c)} Log it when it lands.`:c.safe>0?`About <b>${money0(Math.floor(c.perDay))} a day</b> for the next ${c.days} day${c.days===1?"":"s"}.`:`You're ${money0(-c.safe)} short of covering bills${c.at?" and set-asides":""} before ${c.due?"your pay arrives":c.np?"payday":"month end"}.`}</div>
-    <div class="nwbar" style="margin-top:10px">${seg(c.bt,"var(--c3)")}${seg(c.at,"var(--c4)")}${seg(Math.max(0,c.safe),"var(--accent)")}</div>
-    <div class="legend num" style="margin-top:6px"><span><i class="sw" style="background:var(--c3);border-radius:50%"></i>Bills ${money0(c.bt)}</span>${c.at?`<span><i class="sw" style="background:var(--c4);border-radius:50%"></i>Set aside ${money0(c.at)}</span>`:""}<span><i class="sw" style="background:var(--accent);border-radius:50%"></i>Free ${money0(Math.max(0,c.safe))}</span></div>${(a=>a?`
+    <div class="nwbar" style="margin-top:10px">${seg(c.bt,"var(--c2)")}${seg(c.at,"var(--c4)")}${seg(Math.max(0,c.safe),"var(--accent)")}</div>
+    <div class="legend num" style="margin-top:6px"><span><i class="sw" style="background:var(--c2);border-radius:50%"></i>Bills ${money0(c.bt)}</span>${c.at?`<span><i class="sw" style="background:var(--c4);border-radius:50%"></i>Set aside ${money0(c.at)}</span>`:""}<span><i class="sw" style="background:var(--accent);border-radius:50%"></i>Free ${money0(Math.max(0,c.safe))}</span></div>${(a=>a?`
     <div class="safenext"><div class="main"><b>After payday</b><small>Pay ≈ ${money0(a.inc)}, bills ${money0(a.bt)}${a.asides.length?", set aside "+money0(a.asides.reduce((x,b)=>x+b.v,0)):""}${a.left>0?` · about ${money0(Math.floor(a.perDay))} a day until ${shortDate(a.to)}`:""}</small></div><b class="num${a.left<0?" amt neg":""}">${a.left<0?`${money0(-a.left)} short`:money0(a.left)}</b></div>`:"")(c.after)}</button>`}
 let SF=false;
 function openSafe(){SF=true;drawSafe()}
@@ -1426,11 +1425,11 @@ function safeSheet(c){
      return `<div class="row"><div class="main"><div class="t">${esc(b.name)}</div><div class="s" style="white-space:normal;overflow:visible">${when} · ${money(b.full)} from ${esc(b.from)}, ${b.cov>0?`which has ${money(b.cov)}. The rest`:"which is empty. This"} comes from your spending money</div></div><div class="amt num neg">−${money(b.v)}</div></div>`};
   return `<div class="scrim" data-act="closebg"><div class="sheet${$("#sheetHost .sheet")?"":" enter"}" role="dialog" aria-modal="true" aria-label="Safe to spend"><div class="grab"></div>
    <div class="sh"><h2>Safe to spend</h2><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>
-   <div><div class="eyebrow">Until ${safeLabel(c)}</div><div class="bigline num${c.safe<0?" amt neg":""}" data-cnt="${c.safe}">${money0(c.safe)}</div><p class="small muted" style="margin:6px 0 0">${c.due?payLate(c)+" Log it when it lands.":c.safe>0?`About ${money0(Math.floor(c.perDay))} a day for ${c.days} day${c.days===1?"":"s"}.`:"Less than nothing spare right now."}</p></div>
+   <div><div class="eyebrow">Until ${safeLabel(c)}</div><div class="bigline num${c.safe<0?" amt short":""}" data-cnt="${c.safe}">${money0(c.safe)}</div><p class="small muted" style="margin:6px 0 0">${c.due?payLate(c)+" Log it when it lands.":c.safe>0?`About ${money0(Math.floor(c.perDay))} a day for ${c.days} day${c.days===1?"":"s"}.`:"Less than nothing spare right now."}</p></div>
    <div><div class="subhead" style="margin-top:0">Money you can spend from</div><div class="rows">${c.cash.map(a=>row(a.name,"",a.v)).join("")}<div class="row total"><div class="main">Total</div><div class="amt num">${money(c.have)}</div></div></div></div>
    <div><div class="subhead" style="margin-top:0">Bills before ${c.due?"your pay":c.np?"payday":"month end"}</div>${c.bills.length?`<div class="rows">${c.bills.map(billRow).join("")}</div>`:`<p class="small muted" style="margin:0">Nothing due.</p>`}</div>
    ${c.asides.length?`<div><div class="subhead" style="margin-top:0">Still to set aside this pay</div><div class="rows">${c.asides.map(b=>row(b.name,"Your plan",b.v,true)).join("")}</div></div>`:""}
-   <div class="row total" style="border-top:2px solid var(--line)"><div class="main"><b>Safe to spend</b></div><div class="amt num${c.safe<0?" neg":""}"><b>${money(c.safe)}</b></div></div>
+   <div class="row total" style="border-top:2px solid var(--line)"><div class="main"><b>Safe to spend</b></div><div class="amt num${c.safe<0?" short":""}"><b>${money(c.safe)}</b></div></div>
    ${(a=>a?`<div><div class="subhead" style="margin-top:0">After payday, until ${shortDate(a.to)}</div><div class="rows">${row("Pay, expected",shortDate(a.d),a.inc)}${a.bills.map(billRow).join("")}${a.asides.map(b=>row(b.name,"Your plan",b.v,true)).join("")}
      <div class="row total"><div class="main">Left after bills</div><div class="amt num${a.left<0?" neg":""}">${money(a.left)}</div></div></div></div>`:"")(c.after)}
    <p class="small muted" style="margin:0">From your everyday and cash accounts. Card spending counts when the bill is due. An estimate, not advice.</p>
@@ -1795,11 +1794,9 @@ function nudges0(noDaily){
     const th=(+n.threshold||90)/100,st=monthStats(m),dim=new Date(Date.UTC(+m.slice(0,4),+m.slice(5),0)).getUTCDate(),left=dim-(+today().slice(8));
     const goal=feat("goals")?((S.cfg.goals||[]).find(g=>g.name)||{}).name:"";
     const hits=cats().filter(c=>c.kind==="Expense"&&(+c.budget||0)>0).map(c=>({c,a:st.bud[c.name]||0,b:+c.budget})).filter(x=>x.a/x.b>=th).sort((x,y)=>y.a/y.b-x.a/x.b).slice(0,2);
-    for(const x of hits){
-      const pct=Math.round(x.a/x.b*100),over=x.a>x.b;
-      out.push({k:"b:"+x.c.name,cls:over?"bad":"warn",text:over?`<b>${money0(x.a-x.b)} over</b> your ${esc(x.c.name)} budget`
-        :`<b>${pct}%</b> of your ${esc(x.c.name)} budget used, ${left} day${left===1?"":"s"} to go`,btn:""});
-    }
+    const live=hits.filter(x=>!gone.has("b:"+x.c.name)),say=(x,i)=>{const over=x.a>x.b,n=esc(x.c.name);
+      return over?`<b>${money0(x.a-x.b)} over</b> your ${n} budget`:`<b>${Math.round(x.a/x.b*100)}%</b> of ${i?"":"your "}${n}${i?"":" budget"} used`};
+    if(live.length)out.push({k:live.map(x=>"b:"+x.c.name).join("\n"),cls:"calm",text:live.map(say).join(", ")+`. ${left} day${left===1?"":"s"} to go.`,btn:`<button class="btn sm" data-act="itab" data-v="budget">Budget</button>`});
   }
   return out.filter(x=>!gone.has(x.k)).map(x=>`<div class="nudge ${x.cls}" role="status"><p>${x.text}</p>${x.btn}<button class="x" data-act="ndis" data-k="${esc(x.k)}" aria-label="Dismiss for today">×</button></div>`).join("");
 }
@@ -1924,21 +1921,29 @@ function runCounts(root){if(RM()||(root.id==="app"&&!S.tx.length))return;const a
   const fmt=v=>f==="m2"?money(v):f==="pct"?pctTxt(v):money0(v),t0=performance.now(),d=from?450:Math.min(700,400+Math.log10(Math.abs(to)+1)*50);
   const step=now=>{if(!el.isConnected)return;const k=Math.min(1,(now-t0)/d),e=1-Math.pow(1-k,3);el.textContent=k<1?fmt(from+(to-from)*e):fin;if(k<1)requestAnimationFrame(step)};el.textContent=fmt(from);requestAnimationFrame(step)})}
 
-const HTITLE={safe:"Safe to spend",cards:"Your cards",work:"Pay day",month:"This month",upcoming:"Coming up",prop:"Prop fees this pay",spend:"Where it went",accounts:"Your money now",ef:"Emergency fund",invest:"Investments",fire:"Financial independence",goals:"Goals",trading:"Prop trading"};
-const HSUB={safe:"Until your next payday",cards:"Income and spending on each card",month:"Money in, out and left over",work:"Next pay and your year at work",upcoming:"Bills and pay due soon",prop:"Fee limit until payday",spend:"Spending ring",accounts:"Balances and cards",ef:"Progress and next steps",method:"50/30/20 or buckets",invest:"Value and cash",fire:"Progress to your number",goals:"Savings goals",trading:"Fees and payouts"};
+const HTITLE={safe:"Safe to spend",cards:"Your cards",upcoming:"Coming up",month:"This month",nw:"Net worth",work:"Pay day",prop:"Prop fees this pay",spend:"Where it went",accounts:"Your money now",ef:"Emergency fund",invest:"Investments",fire:"Financial independence",goals:"Goals",trading:"Prop trading"};
+/* Home starts short: the rest lives in Insights until it's switched on here */
+const HREST=["nw","work","prop","spend","accounts","ef","invest","fire","goals","trading"];
+/* v:2 marks a layout saved since then. An older one keeps what was switched off, and takes the new order */
+function homeHidden(B){const h=(S.cfg&&S.cfg.home)||{};if(h.v===2)return h.hidden||[];
+  const on=k=>(k==="nw"&&!(B.safe||"").trim())||(k==="ef"&&efNews());
+  return [...new Set([...(h.hidden||[]),...(fireCfg().home===false?["fire"]:[]),...HREST.filter(k=>!on(k))])]}
+/* something happened to the emergency fund: a note, it was used, or it just filled up */
+function efNews(){const pl=efPlan();return !!(S.cfg.efNote||(pl&&(pl.dipped||pl.celebrate)))}
+const HSUB={nw:"What you own minus what you owe",safe:"Until your next payday",cards:"Income and spending on each card",month:"Money in, out and left over",work:"Next pay and your year at work",upcoming:"Bills and pay due soon",prop:"Fee limit until payday",spend:"Spending ring",accounts:"Balances and cards",ef:"Progress and next steps",method:"50/30/20 or buckets",invest:"Value and cash",fire:"Progress to your number",goals:"Savings goals",trading:"Fees and payouts"};
 const GRIP='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
-function homeOrder(def){const sv=((S.cfg&&S.cfg.home)||{}).order||[],o=sv.filter(k=>def.includes(k));
+function homeOrder(def){const h=(S.cfg&&S.cfg.home)||{},sv=h.v===2?h.order||[]:[],o=sv.filter(k=>def.includes(k));
   def.forEach((k,i)=>{if(o.includes(k))return;const prev=def.slice(0,i).reverse().find(x=>o.includes(x));o.splice(prev?o.indexOf(prev)+1:0,0,k)});return o}
-function homeAssemble(B,HO){const def=HO.filter(k=>k!=="_end"&&k!=="method"),E=S.homeEdit;
+function homeAssemble(B,HO){const def=Object.keys(HTITLE).filter(k=>HO.includes(k)),E=S.homeEdit;
   if(E){const order=E.order.filter(k=>def.includes(k)),hid=new Set(E.hidden),avail=order.filter(k=>(B[k]||"").trim());
     return `<div class="hedit-bar" role="status"><div><b>Rearrange Home</b><small>Drag to move. Switch off what you don't need.</small></div><button class="btn sm" data-act="hdone">Done</button></div>
-      <div class="hlock">${(B._top||"").replace(/data-act="[^"]*"/g,"")}</div><p class="small muted" style="margin:-4px 2px 0">Net worth always stays at the top.</p>
-      <div class="hlist" id="hlist">${avail.map(k=>`<div class="htile${hid.has(k)?" off":""}" data-hs="${k}"><span class="hgrip" aria-hidden="true">${GRIP}</span><span class="ht">${HTITLE[k]||k}<span class="hs">${hid.has(k)?"Hidden":HSUB[k]||""}</span></span><button class="hsw" data-act="hhide" data-k="${k}" aria-pressed="${!hid.has(k)}" aria-label="Show ${HTITLE[k]||k}"></button></div>`).join("")}</div>
+      <div class="hlist" id="hlist">${avail.map(k=>`<div class="htile${hid.has(k)?" off":""}" data-hs="${k}"><span class="hgrip" aria-hidden="true">${GRIP}</span><span class="ht">${HTITLE[k]||k}<span class="hs">${hid.has(k)?HREST.includes(k)?"In Insights":"Hidden":HSUB[k]||""}</span></span><button class="hsw" data-act="hhide" data-k="${k}" aria-pressed="${!hid.has(k)}" aria-label="Show ${HTITLE[k]||k}"></button></div>`).join("")}</div>
       <p style="text-align:center;margin:4px 0 0"><button class="linkbtn" data-act="hreset">Reset to default</button></p>`}
-  const order=homeOrder(def),hid=new Set(((S.cfg&&S.cfg.home)||{}).hidden||[]);
+  const order=homeOrder(def),hid=new Set(homeHidden(B)),secs=order.filter(k=>!hid.has(k)&&(B[k]||"").trim()).map(k=>`<div class="hsec" data-hs="${k}">${B[k]}</div>`);
+  secs.splice(1,0,B._note||"");
   let tip="";try{if(!localStorage.getItem("mt.htip"))tip=`<div class="htip"><span>Tip: press and hold any section to rearrange your Home.</span><button class="x" data-act="htipx" aria-label="Dismiss tip">×</button></div>`}catch(e){}
-  return (B._top||"")+order.filter(k=>!hid.has(k)&&(B[k]||"").trim()).map(k=>`<div class="hsec" data-hs="${k}">${B[k]}</div>`).join("")+tip+
-    `<p style="text-align:center;margin:0"><button class="linkbtn" data-act="hedit">Rearrange Home</button>${hid.size?` <span class="small muted">· ${hid.size} hidden</span>`:""}</p>`+(B._end||"")}
+  return (B._top||"")+secs.join("")+tip+
+    `<div class="hfoot">${HREST.some(k=>hid.has(k))?`<button class="linkbtn" data-go="insights">More in Insights</button>`:""}<button class="linkbtn" data-act="hedit">Rearrange Home</button></div>`+(B._end||"")}
 /* hold a section to rearrange */
 (()=>{let t=null,start=null,el=null,fired=0;
   const cancel=()=>{clearTimeout(t);t=null;if(el)el.classList.remove("pressing");el=null};
@@ -1950,7 +1955,7 @@ function homeAssemble(B,HO){const def=HO.filter(k=>k!=="_end"&&k!=="method"),E=S
   document.addEventListener("click",e=>{if(Date.now()-fired<700){e.preventDefault();e.stopPropagation();fired=0}},true);
   document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#app .hsec"))e.preventDefault()});
 })();
-function openHomeEdit(){const def=Object.keys(HTITLE);S.homeEdit={order:homeOrder(def),hidden:[...(((S.cfg.home)||{}).hidden||[])]};try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+function openHomeEdit(){const def=Object.keys(HTITLE);S.homeEdit={order:homeOrder(def),hidden:homeHidden({safe:safeHtml()})};try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
   try{localStorage.setItem("mt.htip","1")}catch(e){}window.scrollTo({top:0,behavior:RM()?"auto":"smooth"});render()}
 /* drag tiles in edit mode (page coordinates, auto-scrolls near the edges) */
 (()=>{let d=null,raf=0;
@@ -1970,19 +1975,42 @@ function openHomeEdit(){const def=Object.keys(HTITLE);S.homeEdit={order:homeOrde
     setTimeout(()=>{const E=S.homeEdit;if(!E)return;const rest=E.order.filter(z=>!keys.includes(z));E.order=keys.concat(rest);render()},200)};
   document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
 })();
-function vHome(){
-  const m=S.month,st=monthStats(m),bal=balances(),cur=m===ym(today());
-  const bad=st.surplus<0;
+/* cards that show on Home when switched on, and always in Insights */
+function overdrawn(bal){const L=accounts().filter(a=>a.kind!=="credit"&&!isInv(a)&&!isSuper(a)),rich=L.filter(a=>(bal[a.name]||0)>0).sort((a,b)=>bal[b.name]-bal[a.name])[0];
+  return L.filter(a=>(bal[a.name]||0)<-0.005).map(a=>`<div class="nudge calm" role="status"><p>${esc(a.name)} is <b class="amt short">${money(-bal[a.name])} overdrawn</b>.</p>${rich?`<button class="btn sm" data-act="acctfix" data-a="${esc(a.name)}" data-from="${esc(rich.name)}" data-v="${r2(-bal[a.name])}">Transfer</button>`:""}</div>`).join("")}
+function nwHero(){
   const nw=netWorthAt(today()),pe=addDays(ym(today())+"-01",-1),nwp=S.tx.some(t=>t.date<=pe)?netWorthAt(pe):null,dl=nwp?nwFree(nw)-nwFree(nwp):null;
-  let h=draftBanner()+greeting()+(window.__mt&&!S.demo?window.__mt.nudge():"")+nudges()+intNotes()+payCheckHtml()+`<button class="card hero nwhero" data-act="nw" aria-label="Net worth, see breakdown">
+  return `<button class="card hero nwhero" data-act="nw" aria-label="Net worth, see breakdown">
     <div class="eyebrow">Net worth</div><span class="nwmore">Breakdown ›</span>
     <div class="big num" data-cnt="${nw.net}" data-fmt="m2">${money(nw.net)}</div>
     <div class="split num"${dl===null?' style="grid-template-columns:repeat(2,minmax(0,1fr))"':""}>
       <div><b>${money0(nw.assets)}</b><small>You own</small></div>
       <div><b>${money0(nw.debts)}</b><small>You owe</small></div>
       ${dl===null?"":`<div><b>${(dl>=0?"+":"−")+money0(Math.abs(dl))}</b><small>Since ${shortDate(pe)}</small></div>`}
-    </div>${dl!==null&&(nw.g.superv||nwp.g.superv)?`<div class="small" style="margin-top:10px">The change leaves out your ${SUPER().toLowerCase()}.</div>`:""}</button>`;
-  const B={},HO=[];let hk="_top";const mark=k=>{B[hk]=(B[hk]||"")+h;h="";hk=k;HO.push(k)};mark("safe");h+=safeHtml();mark("cards");h+=cardsHome();mark("work");h+=wkHomeCard();mark("month");
+    </div>${dl!==null&&(nw.g.superv||nwp.g.superv)?`<div class="small" style="margin-top:10px">The change leaves out your ${SUPER().toLowerCase()}.</div>`:""}</button>`;}
+function propPayCard(){
+  const pw=payWindow(),lim=+S.cfg.propLimit||0;
+  if(S.month===ym(today())&&feat("trading")&&pw&&lim>1){/* 1 was the old way to say no limit */
+    const spent=propFeesBetween(pw.start,pw.end),pct=spent/lim,left=lim-spent;
+    return `<section class="card"><div class="head"><h2>Prop fees this pay</h2><span class="small muted num">${money0(spent)} of ${money0(lim)}</span></div>
+      <div class="bar"><i class="${pct>1?"over":pct>.85?"near":""}" style="width:${Math.min(100,pct*100).toFixed(1)}%"></i></div>
+      <p class="small muted" style="margin:8px 0 0">${left>=0?`${money(left)} left until payday on ${dayLabel(pw.next)}.`:`${money(-left)} over the limit. It resets on payday, ${dayLabel(pw.next)}. Don't top up from savings.`} <button class="linkbtn" data-act="gosettings" data-sec="budget" style="font-size:inherit">Change limit</button></p></section>`;
+  }
+  return""}
+function tradeCard(){const m=S.month;
+  const tt=tradingTotals();
+  if(feat("trading")&&tt.buys){
+    return `<section class="card"><div class="head"><h2>Prop trading, all time</h2><button class="linkbtn" data-go="trading">Details</button></div>
+      <div class="stats num"><div class="stat"><b>${money0(tt.fees)}</b><small>Fees · ${tt.buys} purchase${tt.buys===1?"":"s"}</small></div><div class="stat"><b>${money0(tt.pay)}</b><small>Payouts received</small></div>
+      <div class="stat"><b class="${tt.net<0?"amt neg":"amt in"}">${money0(tt.net)}</b><small>Net result</small></div><div class="stat"><b>${money0(monthStats(m).prop)}</b><small>Fees in ${mLong(m)}</small></div></div><p style="margin:12px 0 0"><button class="btn" data-act="addprop">Log a purchase</button></p></section>`;
+  }
+  return""}
+function vHome(){
+  const m=S.month,st=monthStats(m),bal=balances(),cur=m===ym(today());
+  const bad=st.surplus<0;
+  const nw=netWorthAt(today());
+  let h=draftBanner()+greeting()+(window.__mt&&!S.demo?window.__mt.nudge():"")+intNotes()+payCheckHtml();
+  const B={},HO=[];let hk="_top";const mark=k=>{B[hk]=(B[hk]||"")+h;h="";hk=k;HO.push(k)};mark("_note");h+=overdrawn(bal)+nudges();mark("nw");h+=nwHero();mark("safe");h+=safeHtml();mark("cards");h+=cardsHome();mark("work");h+=wkHomeCard();mark("month");
   h+=`<section class="card"><div class="head"><h2>${mLong(m)}${cur?" so far":""}</h2><span class="small muted">${bad?"Shortfall":"Left over"}</span></div>
     <div class="mbig num${bad?" amt neg":""}">${money0(st.surplus)}</div>
     <div class="stats num" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="stat"><b>${money0(st.inc)}</b><small>Money in</small></div><div class="stat"><b>${money0(st.out)}</b><small>Money out</small></div>
@@ -2002,15 +2030,7 @@ function vHome(){
     h+=`</div><p class="small muted" style="margin:8px 0 0">Tap to log it · swipe left to skip</p></section>`;
   }
 
-  mark("prop");
-  const pw=payWindow(),lim=+S.cfg.propLimit||0;
-  if(cur&&feat("trading")&&pw&&lim>0){
-    const spent=propFeesBetween(pw.start,pw.end),pct=spent/lim,left=lim-spent;
-    h+=`<section class="card"><div class="head"><h2>Prop fees this pay</h2><span class="small muted num">${money0(spent)} of ${money0(lim)}</span></div>
-      <div class="bar"><i class="${pct>1?"over":pct>.85?"near":""}" style="width:${Math.min(100,pct*100).toFixed(1)}%"></i></div>
-      <p class="small ${left<0?"err":"muted"}" style="margin:8px 0 0">${left>=0?`${money(left)} left until payday on ${dayLabel(pw.next)}.`:`${money(-left)} over the limit. It resets on payday, ${dayLabel(pw.next)}. Don't top up from savings.`}</p></section>`;
-  }
-
+  mark("prop");h+=propPayCard();
   mark("spend");
   if(st.out>0){
     const w=x=>(x/st.out*100).toFixed(2)+"%";
@@ -2030,7 +2050,7 @@ function vHome(){
     if(isInv(a)||isSuper(a))continue;
     if(a.kind==="credit"){cardsList.push(a);continue}
     const b=bal[a.name]||0;cash+=b;if(!shown(a))continue;nCash++;
-    h+=`<button class="row tx" data-act="acct" data-a="${esc(a.name)}"><div class="main"><div class="t">${esc(a.name)} ${bankBadge(a)}</div><div class="s">${esc(a.note||(KINDS.find(k=>k[0]===a.kind)||[,""])[1])}${a.emergency&&!/emergency/i.test(a.note||"")?" · emergency fund":""}</div></div><div class="amt num${b<0?" neg":""}">${money(b)}</div><span class="chev">›</span></button>`;
+    h+=`<button class="row tx" data-act="acct" data-a="${esc(a.name)}"><div class="main"><div class="t">${esc(a.name)} ${bankBadge(a)}</div><div class="s">${esc(a.note||(KINDS.find(k=>k[0]===a.kind)||[,""])[1])}${a.emergency&&!/emergency/i.test(a.note||"")?" · emergency fund":""}</div></div><div class="amt num${b<-0.005?" short":""}">${money(b)}</div><span class="chev">›</span></button>`;
   }
   for(const k in bal){if(!accounts().some(a=>a.name===k))cash+=bal[k]}
   if(nCash>1)h+=`<div class="row total"><div class="main">Cash across accounts</div><div class="amt num${cash<0?" neg":""}">${money(cash)}</div>${CHEVGAP}</div>`;
@@ -2075,13 +2095,7 @@ function vHome(){
     h+=`</div><p class="small muted" style="margin:8px 0 0">Tap a goal to add money or spend it.</p></section>`;
   }
 
-  mark("trading");
-  const tt=tradingTotals();
-  if(feat("trading")&&tt.buys){
-    h+=`<section class="card"><div class="head"><h2>Prop trading, all time</h2><button class="linkbtn" data-go="trading">Details</button></div>
-      <div class="stats num"><div class="stat"><b>${money0(tt.fees)}</b><small>Fees · ${tt.buys} purchase${tt.buys===1?"":"s"}</small></div><div class="stat"><b>${money0(tt.pay)}</b><small>Payouts received</small></div>
-      <div class="stat"><b class="${tt.net<0?"amt neg":"amt in"}">${money0(tt.net)}</b><small>Net result</small></div><div class="stat"><b>${money0(st.prop)}</b><small>Fees in ${mLong(m)}</small></div></div><p style="margin:12px 0 0"><button class="btn" data-act="addprop">Log a purchase</button></p></section>`;
-  }
+  mark("trading");h+=tradeCard();
   mark("_end");
   return homeAssemble(B,HO);
 }
@@ -3268,7 +3282,7 @@ function vInsights(){
   let h=`<div class="subtabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="itab" data-v="${k}" aria-pressed="${S.itab===k}" aria-selected="${S.itab===k}">${l}</button>`).join("")}</div>`;
   return h+(S.itab==="budget"?vBudget():S.itab==="goals"?vGoals():S.itab==="accounts"?vAccounts():vOverview());
 }
-function vOverview(){return vOverviewBase()+methodCard(S.month,monthStats(S.month))+repeatsCard()}
+function vOverview(){return vOverviewBase()+wkHomeCard()+methodCard(S.month,monthStats(S.month))+repeatsCard()+propPayCard()+tradeCard()}
 function methodCard(m,st){let h="";
   const meth=S.cfg.method||"none";
   if(meth==="buckets"){const bs=bucketSplit();
@@ -3323,7 +3337,7 @@ function vOverviewBase(){
   <section class="card"><div class="head"><h2>Recent</h2><button class="linkbtn" data-act="seeall">See all</button></div>
    ${recent.length?`<div class="rows">${recent.map(txRow).join("")}</div>`:`<p class="small muted" style="margin:0">Nothing logged in ${mLong(sel)} yet.</p>`}</section>`;
 }
-function vGoals(){return fireCard()+vGoalsList()}
+function vGoals(){return (efNews()?efHome():"")+fireCard()+vGoalsList()}
 function vGoalsList(){
   if(!feat("goals"))return `<div class="card empty"><h2>Save towards something</h2><p class="muted">Set a target and date to see what to put aside each payday.</p><p><button class="btn primary" data-act="goalnew">Add your first goal</button></p></div>`;
   const bal=balances(),gs=((S.cfg.goals)||[]).map((g,i)=>({g,i})).filter(x=>x.g.name).sort((a,b)=>(a.g.date||"9999").localeCompare(b.g.date||"9999")).map(({g,i},j)=>{const have=goalHave(g,bal),tgt=+g.target||0;return {g,i,have,tgt,col:GCOL[j%4]}});
@@ -3481,7 +3495,7 @@ function vAccounts(){
   const cashAll=T.everyday+T.savings+T.cash,net=cashAll+T.investment+T.super-T.credit,lim=grp.credit.reduce((s2,a)=>s2+(+a.limit||0),0);
   const parts=[["everyday","Everyday","var(--accent)"],["savings","Savings","var(--c4)"],["cash","Cash","var(--c2)"],["investment","Investments","color-mix(in srgb,var(--c4) 55%,var(--accent))"],["super",SUPER(),"color-mix(in srgb,var(--c3) 55%,var(--accent))"]].filter(x=>T[x[0]]>0);
   const own=parts.reduce((s2,x)=>s2+T[x[0]],0);
-  let h=`<section class="card"><div class="eyebrow">Net across your accounts</div><div class="bigline num${net<0?" amt neg":""}" data-cnt="${net}">${money0(net)}</div>
+  let h=nwHero()+`<section class="card"><div class="head"><h2>Across your accounts</h2>${T.credit>0?`<span class="num">${money0(net)}</span>`:""}</div>
     <p class="small muted" style="margin:6px 0 10px">${money0(own)} in ${accs.filter(a=>a.kind!=="credit").length} account${accs.filter(a=>a.kind!=="credit").length===1?"":"s"}${T.credit>0?` − ${money0(T.credit)} owed on ${grp.credit.length} card${grp.credit.length===1?"":"s"}`:""}</p>
     ${own>0?`<div class="nwbar">${parts.map(x=>`<i style="width:${(T[x[0]]/own*100).toFixed(2)}%;background:${x[2]}"></i>`).join("")}</div>
     <div class="legend num">${parts.map(x=>`<span><i class="sw" style="background:${x[2]};border-radius:50%"></i>${x[1]} ${money0(T[x[0]])}</span>`).join("")}</div>`:""}
@@ -3495,7 +3509,7 @@ function vAccounts(){
     h+=`<div class="rows">${list.map(a=>{const v=val(a);const sub=k==="credit"?[+a.limit?`${Math.round(Math.max(0,v)/+a.limit*100)}% used · ${money0(Math.max(0,+a.limit-v))} left`:"",+a.dueDay&&v>0.005?`due ${shortDate(nextDue(+a.dueDay))}`:"",v<=0.005?"Paid off":""].filter(Boolean).join(" · "):k==="super"?(()=>{const sa=superAt(a,"9999-12-31");return sa.last.start?(sa.emp>0?`${money0(sa.emp)} employer, estimated`:"Locked until retirement"):`From fund ${shortDate(sa.last.d)}${sa.emp>0?` · +${money0(sa.emp)} est.`:""}`})():k==="investment"?(()=>{const iv=invAt(a,"9999-12-31");return iv?`Updated ${shortDate(iv.last.d)}${iv.cash>0.5?` · ${money0(iv.cash)} not invested`:""}`:"Value not updated yet"})():(()=>{const al=acctAlloc(a,bal);
       if(al.goals>0)return al.own?"Set aside for "+al.list.map(x=>x.g.name).join(", "):`${money0(al.goals)} goals · ${money0(al.free)} ${a.emergency?"emergency":"free"}`;
       return a.emergency?"Emergency fund":(t>0?Math.round(v/t*100)+"% of "+label.toLowerCase():"")})();
-      return `<button class="row tx" data-act="acct" data-a="${esc(a.name)}" style="flex-wrap:wrap"><div class="main"><div class="t">${esc(a.name)}</div><div class="s">${esc(sub)}</div></div><div class="amt num${k==="credit"&&v>0.005||v<0?" neg":""}">${k==="credit"&&v>0.005?"−":""}${money(v)}</div><span class="chev">›</span>
+      return `<button class="row tx" data-act="acct" data-a="${esc(a.name)}" style="flex-wrap:wrap"><div class="main"><div class="t">${esc(a.name)}</div><div class="s">${esc(sub)}</div></div><div class="amt num${k!=="credit"&&v<-0.005?" short":""}">${k==="credit"&&v>0.005?"−":""}${money(v)}</div><span class="chev">›</span>
         ${k==="credit"&&+a.limit?`<div class="bar" style="flex-basis:100%;margin:2px 0 0;height:6px"><i style="width:${Math.min(100,Math.max(0,v/+a.limit*100)).toFixed(1)}%;background:var(--c3)"></i></div>`:k!=="credit"&&list.length>1&&t>0?`<div class="bar" style="flex-basis:100%;margin:2px 0 0;height:6px"><i style="width:${Math.max(0,v/t*100).toFixed(1)}%"></i></div>`:""}</button>`}).join("")}</div></section>`}
   // this month by account
   const rows=accs.map(a=>{let inn=0,out=0,spend=0;for(const t of S.tx){if(ym(t.date)!==m)continue;const v=+t.amount||0;
@@ -3937,7 +3951,7 @@ function drawCat(){const host=$("#sheetHost");if(!K){clearSheet();return}
   const top=Object.values(places).sort((x,y)=>y.v-x.v).slice(0,3);
   const pct=b>0?amt/b:0,cls=!inc&&pct>1?"over":!inc&&pct>.85?"near":"";
   const dif=(v,base)=>{if(base===null||base===undefined)return"–";const d=v-base;if(Math.abs(d)<0.5)return"Same";return `${d>0?"▲":"▼"} ${money0(Math.abs(d))}`};
-  const good=(v,base)=>base===null||base===undefined||Math.abs(v-base)<0.5?"":(inc?(v>base?"color:var(--accent)":"color:var(--neg)"):(v>base?"color:var(--neg)":"color:var(--accent)"));
+  const good=(v,base)=>base===null||base===undefined||Math.abs(v-base)<0.5?"":(inc?(v>base?"color:var(--accent)":""):(v>base?"":"color:var(--accent)"));
   host.innerHTML=`<div class="scrim" data-act="closebg"><div class="sheet${$("#sheetHost .sheet")?"":" enter"}" role="dialog" aria-modal="true" aria-label="${esc(c.name)}"><div class="grab"></div>
    <div class="sh"><h2>${esc(c.name)}</h2><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>
    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span class="small muted">${inc?"Income":c.essential?"Essential":"Non-essential"}${canRenameCat(catOf(K.c))&&K.ren==null?` · <button type="button" class="linkbtn" data-act="catren" style="font-size:inherit">Rename</button>`:""}</span>
@@ -4181,7 +4195,7 @@ function fireCard(){const fn=fireNumbers(),ln=fireLean(fn);
   if(fn.annual>ln.annual*1.05&&ln.annual>0)h+=`<div class="kv" style="margin-top:10px"><span>Extra to keep your lifestyle</span><b>${money0(fn.fi-ln.fi)}</b></div>`;
   h+=`<p style="margin:10px 0 0"><button class="linkbtn" data-go="plan">How it's worked out ›</button></p></section>`;
   return h}
-function fireMini(){const f=fireCfg();if(f.home===false)return"";const fn=fireNumbers();if(!(fn.annual>0))return"";const ln=fireLean(fn);
+function fireMini(){const f=fireCfg();const fn=fireNumbers();if(!(fn.annual>0))return"";const ln=fireLean(fn);
   const {p,pc}=firePct(fn.have,fn.fi),lp=firePct(fn.have,ln.fi);
   return `<button class="card" data-act="itab" data-v="goals" style="display:flex;gap:14px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer">
     <span style="position:relative;display:grid;place-items:center">${progRing(p,54,7,"FIRE progress")}<b class="num" style="position:absolute;font-size:13px">${pc}%</b></span>
@@ -4192,7 +4206,7 @@ function vPlan(){
   const m=ym(today()),st=monthStats(m),bal=balances(),method=S.cfg.method||"none";
   const pct=x=>st.inc>0?Math.round(x/st.inc*100):0;
   let h=`<section class="card"><div class="head"><h2>Your method</h2><button class="linkbtn" data-act="gosettings" data-sec="methods">Settings</button></div>
-    <p class="small muted" style="margin:0 0 10px">Pick a rule of thumb. It shows on Home.</p>
+    <p class="small muted" style="margin:0 0 10px">Pick a rule of thumb. It shows in Insights.</p>
     <div class="chips cwrap">${METHODS.map(([k,l])=>`<button class="chip" data-act="setmethod" data-v="${k}" aria-pressed="${method===k}">${l}</button>`).join("")}</div></section>`;
   // savings rate
   const av=avgMonth(),rate=av.inc>0?(av.inc-av.out)/av.inc:null;
@@ -4257,7 +4271,7 @@ function vTrading(){
   const list=[...S.props].sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
   h+=`<section class="card"><div class="rows">`;
   for(const p of list){
-    const pc=p.status==="Failed"||p.status==="Closed"?"over":p.status==="In progress"?"due":"ok";
+    const pc=p.status==="Failed"||p.status==="Closed"?"":p.status==="In progress"?"due":"ok";
     h+=swipeWrap("prop:"+p.id,`<button class="row tx" data-act="editprop" data-id="${esc(p.id)}"><div class="main"><div class="t">${esc(p.firm)}${p.size?" "+(p.size>=1000?sym()+Math.round(p.size/1000)+"K":money0(p.size)):""}</div>
       <div class="s"><span class="pill ${pc}">${esc(p.status)}</span> ${shortDate(p.date)} · ${esc(p.stage||"")}${p.notes?" · "+esc(p.notes):""}</div></div>
       <div class="amt num ${(+p.payouts-+p.cost)<0?"":"in"}">${(+p.payouts-+p.cost)<0?"−":"+"}${money(Math.abs(+p.payouts-+p.cost))}</div></button>`);
@@ -4320,11 +4334,11 @@ function vSettings(){
   mark("methods");
   const supAcct=d.accounts.some(x=>x.kind==="super");
   h+=`<section class="card"><div class="head"><h2>Money methods</h2></div>
-    <div class="field"><label for="mm">Budget method on Home</label><select class="inp" id="mm" data-s="method">${METHODS.map(([k,l])=>`<option value="${k}"${d.method===k?" selected":""}>${l}</option>`).join("")}</select></div>
+    <div class="field"><label for="mm">Budget method</label><select class="inp" id="mm" data-s="method">${METHODS.map(([k,l])=>`<option value="${k}"${d.method===k?" selected":""}>${l}</option>`).join("")}</select></div>
     <h3 class="eyebrow" style="margin:18px 0 2px">FIRE number</h3>
     <p class="small muted" style="margin:0 0 4px">What you'd need invested to stop working.</p>
     <div class="rows">
-     <label class="row" for="fhome" style="cursor:pointer"><div class="main"><div class="t">Show on Home</div></div><input type="checkbox" id="fhome" data-s="fire.home" ${d.fire.home!==false?"checked":""}></label>
+
      ${supAcct?`<div class="row"><div class="main"><div class="t">${SUPER()}</div><div class="s">From your ${esc(d.accounts.find(x=>x.kind==="super").name)} account</div></div></div>`
       :`<div class="row"><div class="main"><label class="t" for="fsup">${SUPER()} balance</label><div class="s"><button type="button" class="linkbtn" data-act="supermig" style="font-size:inherit">Track as an account</button></div></div><input class="inp num" type="number" step="1" min="0" inputmode="decimal" id="fsup" data-s="fire.super" value="${+d.fire.super||""}" placeholder="0" style="width:120px;text-align:right"></div>`}
      <label class="row" for="fsav" style="cursor:pointer"><div class="main"><div class="t">Count savings accounts</div><div class="s">Not just investments</div></div><input type="checkbox" id="fsav" data-s="fire.includeSavings" ${d.fire.includeSavings?"checked":""}></label></div>
@@ -4948,8 +4962,7 @@ async function saveSetup(){
   const cfg={version:1,currency:CUR,profile:{name:(W.name||"").trim(),jobTitle:["employed","casual","self"].includes(st)?(W.jobTitle||"").trim():"",status:st},
     appearance:S.look,nudges:{daily:true,budget:true,threshold:90,cal:false,calTime:"20:00"},
     fire:{rate:4,ret:5,super:r2(parseAmt(W.superBal)||0),includeSavings:false},
-    region:W.region||"au",emergencyMonths:3,propLimit:0,features:Object.fromEntries(FEATS.map(f=>[f[0],!!F[f[0]]])),accounts:acc,categories:cs,recurring:rec,loans:[],goals:[],
-    home:{order:["safe","month","upcoming","ef","goals","accounts","spend","invest","fire","prop","trading"],hidden:["accounts","spend","invest","fire","prop","trading"]}};
+    region:W.region||"au",emergencyMonths:3,propLimit:0,features:Object.fromEntries(FEATS.map(f=>[f[0],!!F[f[0]]])),accounts:acc,categories:cs,recurring:rec,loans:[],goals:[]};
   try{await S.db.doc("app/config").set(cfg);W=null;LS.set("mt.setupdraft",null);LS.set("mt.offerimp",1);drawSetup();clearDraft();go("settings",{sset:"budget"});toast("Set up! Next, set your monthly budget, or describe your month to fill it in.")}catch(e){W.err=dbMsg(e);drawSetup()}
 }
 
@@ -5394,6 +5407,7 @@ document.addEventListener("click",async e=>{
     case "efm":{const c=JSON.parse(JSON.stringify(S.cfg));c.emergencyMonths=Math.max(1,Math.min(12,(+c.emergencyMonths||3)+(+a.dataset.d)));try{await S.db.doc("app/config").set(c);if(S.draft){S.draft.emergencyMonths=c.emergencyMonths;if(S.draftDirty)markDraft()}}catch(err){toast(dbMsg(err))}setTimeout(drawEF,30);break}
     case "cardpay":{const ac=accounts().find(x=>x.name===a.dataset.a);if(!ac)break;openTx({type:"Transfer",account:payFrom(ac),to:ac.name,amount:String(r2(cardOwed(ac))),desc:"Pay "+ac.name,touched:{type:1,account:1,to:1}});break}
     case "acctadd":openTx({type:"Expense",account:a.dataset.a,touched:{account:1}});break;
+    case "acctfix":openTx({type:"Transfer",account:a.dataset.from,to:a.dataset.a,amount:a.dataset.v,touched:{type:1,account:1,to:1}});break;
     case "acctmove":{const ac=accounts().find(x=>x.name===a.dataset.a);openTx(isInv(ac||{})||isSuper(ac||{})?{type:"Transfer",to:a.dataset.a,account:payFrom({}),touched:{type:1,to:1}}:{type:"Transfer",account:a.dataset.a,touched:{type:1,account:1}});break}
     case "retryload":if(S.db){S._resubN=0;S.state="loading";render();subscribe(S.db)}break;
     case "demo":enterDemo();break;
@@ -5421,7 +5435,7 @@ document.addEventListener("click",async e=>{
     case "wskip":if(W){readSetup();if(!(W.job||"").trim())W.job=STATUS_INCOME[W.status]||"Wages";saveSetup()}break;
     case "wback":readSetup();W.err="";W.step=Math.max(1,W.step-1);drawSetup();break;
     case "smode":case "spal":if(!S.draft)return;S.draft.appearance[act==="smode"?"mode":"palette"]=a.dataset.v;markDraft();applyLook(S.draft.appearance);render();break;
-    case "ndis":dismiss(a.dataset.k);render();break;
+    case "ndis":a.dataset.k.split("\n").forEach(dismiss);render();break;
     case "setmethod":{const c=JSON.parse(JSON.stringify(S.cfg));c.method=a.dataset.v;try{await S.db.doc("app/config").set(c);toast(a.dataset.v==="none"?"Method turned off":"Added to Home")}catch(err){toast(dbMsg(err))}break}
     case "ics":{const src=S.draft||S.cfg,{text,n}=buildIcs(src);if(!n){toast("Tick at least one alert first");break}
       if(!S.dl){toast("Saving files isn't available here");break}
@@ -5479,8 +5493,8 @@ document.addEventListener("click",async e=>{
     case "hedit":openHomeEdit();break;
     case "htipx":try{localStorage.setItem("mt.htip","1")}catch(err){}render();break;
     case "hhide":{const E=S.homeEdit;if(!E)break;const k=a.dataset.k,h2=new Set(E.hidden);h2.has(k)?h2.delete(k):h2.add(k);E.hidden=[...h2];render();break}
-    case "hreset":if(S.homeEdit){S.homeEdit={order:Object.keys(HTITLE),hidden:[]};render()}break;
-    case "hdone":{const E=S.homeEdit;S.homeEdit=null;if(!E)break;const c=JSON.parse(JSON.stringify(S.cfg));c.home={order:E.order,hidden:E.hidden};if(S.draft)S.draft.home=JSON.parse(JSON.stringify(c.home));
+    case "hreset":if(S.homeEdit){S.homeEdit={order:Object.keys(HTITLE),hidden:[...HREST]};render()}break;
+    case "hdone":{const E=S.homeEdit;S.homeEdit=null;if(!E)break;const c=JSON.parse(JSON.stringify(S.cfg));c.home={v:2,order:E.order,hidden:E.hidden};if(S.draft)S.draft.home=JSON.parse(JSON.stringify(c.home));
       try{await S.db.doc("app/config").set(c);toast("Home layout saved")}catch(err){toast(dbMsg(err))}render();break}
     case "efack":await efSave({reached:true,reachedAt:today()});toast("Safety net: done");break;
     case "effeedok":await efSave({feedOk:true});break;
