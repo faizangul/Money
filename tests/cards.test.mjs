@@ -79,9 +79,10 @@ test("a pasted card number is cut down before the settings draft is stored", () 
 test("the screens draw: digits on the card, filters, escaped names, and an account with no digits", () => {
   setup(TX, [{ name: "A<b>", kind: "everyday", opening: 0 }]);
   const home = get("cardsHome")();
-  assert.equal((home.match(/class="bcard"/g) || []).length, 5);
-  assert.match(home, /•••• 0123/);
-  assert.match(home, /class="bcards scrollx"/, "scrollx stops a swipe between cards from going Back");
+  assert.equal((home.match(/class="bcard[ "]/g) || []).length, 5);
+  assert.match(home, /•• 0123/);
+  assert.equal((home.match(/bcpeek/g) || []).length, 4, "every card but the last shows its top strip");
+  assert.ok(home.lastIndexOf("allcards") > home.lastIndexOf("bcpeek"), "All cards is at the front, shown in full");
   assert.ok(!home.includes("A<b>"));
   S.cardf = "in";
   const all = get("vCards")();
@@ -98,7 +99,8 @@ test("no accounts yet, and a single account, both draw", () => {
   assert.equal(get("cardsHome")(), "");
   assert.match(get("vCards")(), /No cards yet/);
   setup([]); S.cfg.accounts = S.cfg.accounts.slice(0, 1);
-  assert.ok(!get("cardsHome")().includes("All cards"));
+  const one = get("cardsHome")();
+  assert.ok(!one.includes("All cards") && !one.includes("bcpeek"));
 });
 
 test("white text is readable on every bank colour and theme colour", () => {
