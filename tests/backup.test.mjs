@@ -85,3 +85,13 @@ test("the backup check knows the same transaction types as the app", () => {
   const listed = JSON.parse(storeScript.match(/const BK_TYPES=(\[[^\]]+\])/)[1]);
   assert.deepEqual(listed, types);
 });
+
+test("a card's last 4 digits survive a backup, and a backup without them still loads", () => {
+  const b = backupApi();
+  const withDigits = { ...store, "app/config": { ...config, accounts: [{ ...config.accounts[0], last4: "0123" }] } };
+  const text = JSON.stringify(b.make(withDigits, "web"));
+  assert.match(text, /"last4":"0123"/);
+  assert.ok(!b.read(JSON.parse(text)).err);
+  assert.match(JSON.stringify(b.read(JSON.parse(text))), /"last4":"0123"/);
+  assert.ok(!b.read(b.make(store, "web")).err);
+});
