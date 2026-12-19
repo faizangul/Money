@@ -91,7 +91,7 @@ test("the screens draw: digits on the card, filters, escaped names, and an accou
   const one = get("vAcct")();
   assert.ok(one.includes('data-id="t2"') && !one.includes('data-id="t5"'));
   S.acct = "Savings";
-  assert.match(get("vAcct")(), /Add the last 4 digits/);
+  assert.match(get("vAcct")(), /Add last 4 digits/);
 });
 
 test("no accounts yet, and a single account, both draw", () => {
