@@ -51,11 +51,21 @@ test("private details are left out, and names still match across the file", () =
   assert.ok(d.setup.accounts[1].name in d.app_shows.balances);
   assert.ok(d.app_shows.months.every((m) => /^\d{4}-\d{2}$/.test(m.month)), "months aren't mistaken for long numbers");
   const scrub = (x) => get("claudeScrub")(x);
-  assert.equal(scrub("2026-03-01 ref 99887766"), "2026-03-01 ref [number]");
-  assert.equal(scrub("2012-34-56-78 and 062-000"), "[number] and [number]");
+  assert.equal(scrub("2026-03-01 ref 99887766"), "2026-03-01 ref [number 1]");
+  assert.equal(scrub("2012-34-56-78 and 062-000"), "[number 1] and [number 2]");
   assert.equal(d.setup.work, undefined);
   assert.equal(S.cfg.accounts[0].last4, "0123", "the app's own data isn't changed");
   assert.equal(S.tx[0].person, "Priya");
+});
+
+test("accounts that differ only by a long number stay separate", () => {
+  setup([{ account: "Savings 12345678", amount: 1 }, { account: "Savings 8765 4321", amount: 2 }]);
+  S.cfg.accounts.push({ name: "Savings 8765 4321", kind: "savings", opening: 70 });
+  const raw = file(), d = JSON.parse(raw), f = d.transactions.fields, acct = d.transactions.rows.map((r) => r[f.indexOf("account")]);
+  assert.notEqual(acct[0], acct[1]);
+  assert.deepEqual(acct.map((n) => d.app_shows.balances[n]), [4, 68]);
+  assert.deepEqual([d.setup.accounts[1].name, d.setup.accounts[3].name], acct);
+  assert.ok(!raw.includes("12345678") && !raw.includes("8765"));
 });
 
 test("the app's own ids and codes aren't mistaken for long numbers", () => {
@@ -65,7 +75,7 @@ test("the app's own ids and codes aren't mistaken for long numbers", () => {
   assert.equal(at(0, "goal"), d.setup.goals[0].id);
   assert.equal(at(0, "trip"), "trip1234567");
   assert.equal(at(0, "rec"), d.setup.recurring[0].id + "@2026-03-01");
-  assert.equal(at(1, "rec"), "fee:Savings [number]@2026-03-02");
+  assert.equal(at(1, "rec"), "fee:" + d.setup.accounts[1].name + "@2026-03-02");
   assert.equal(d.setup.method, "503020");
 });
 
