@@ -87,3 +87,10 @@ test("only a changes file is accepted", () => {
   for (const x of ["nope", {}, { app: "money-tracker", format: 2, store: {} }, { ...ok, changes: [] }, { ...ok, version: 2 }, { ...ok, changes: [{ do: "wipe" }] }, { ...ok, changes: [{ do: "constructor" }] }, { ...ok, changes: [null] }]) assert.ok(read(x).err, JSON.stringify(x));
   assert.match(read({ app: "money-tracker-for-claude" }).err, /export for Claude/);
 });
+
+test("the export explains every change the app can load, and its example loads", () => {
+  setup();
+  const g = plain(get("CLAUDE_GUIDE")).changes_file;
+  assert.deepEqual(Object.keys(g.changes).sort(), plain(get("Object.keys(CHG)")).sort());
+  assert.ok(read(g.example).d);
+});
