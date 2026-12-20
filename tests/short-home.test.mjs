@@ -72,6 +72,6 @@ test("an overdrawn account is pointed out on Home, a credit card isn't", () => {
   setup([], { accounts });
   const h = get("vHome")();
   assert.match(h, /Spare is <b class="amt short">\$20\.00 overdrawn/);
-  assert.match(h, /data-act="acctfix" data-a="Spare" data-from="Main" data-v="20"/);
+  assert.match(h, /data-act="odfix" data-a="Spare" data-from="Main" data-v="20"/);
   assert.doesNotMatch(h, /Visa is/);
 });

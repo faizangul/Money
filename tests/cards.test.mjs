@@ -143,3 +143,9 @@ test("the order survives renaming an account", () => {
   get("renameAcctIn")(S.cfg, "Savings", "Rainy day");
   assert.deepEqual(plain(get("bankCards")().map((a) => a.name)), ["Visa", "Rainy day", "Everyday"]);
 });
+
+test("no two buttons share a name, so each one does its own job", () => {
+  const i = html.indexOf("  switch(act){"), names = [...html.slice(i, html.indexOf("\n});", i)).matchAll(/^ {4}(?:case "\w+":)+/gm)].flatMap((m) => [...m[0].matchAll(/"(\w+)"/g)].map((x) => x[1]));
+  assert.ok(names.length > 100, String(names.length));
+  assert.deepEqual(names.filter((n, k) => names.indexOf(n) !== k), []);
+});

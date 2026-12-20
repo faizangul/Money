@@ -1984,7 +1984,7 @@ function openHomeEdit(){const def=Object.keys(HTITLE);S.homeEdit={order:homeOrde
 })();
 /* cards that show on Home when switched on, and always in Insights */
 function overdrawn(bal){const L=accounts().filter(a=>a.kind!=="credit"&&!isInv(a)&&!isSuper(a)),rich=L.filter(a=>(bal[a.name]||0)>0).sort((a,b)=>bal[b.name]-bal[a.name])[0];
-  return L.filter(a=>(bal[a.name]||0)<-0.005).map(a=>`<div class="nudge calm" role="status"><p>${esc(a.name)} is <b class="amt short">${money(-bal[a.name])} overdrawn</b>.</p>${rich?`<button class="btn sm" data-act="acctfix" data-a="${esc(a.name)}" data-from="${esc(rich.name)}" data-v="${r2(-bal[a.name])}">Transfer</button>`:""}</div>`).join("")}
+  return L.filter(a=>(bal[a.name]||0)<-0.005).map(a=>`<div class="nudge calm" role="status"><p>${esc(a.name)} is <b class="amt short">${money(-bal[a.name])} overdrawn</b>.</p>${rich?`<button class="btn sm" data-act="odfix" data-a="${esc(a.name)}" data-from="${esc(rich.name)}" data-v="${r2(-bal[a.name])}">Transfer</button>`:""}</div>`).join("")}
 function nwHero(){
   const nw=netWorthAt(today()),pe=addDays(ym(today())+"-01",-1),nwp=S.tx.some(t=>t.date<=pe)?netWorthAt(pe):null,dl=nwp?nwFree(nw)-nwFree(nwp):null;
   return `<button class="card hero nwhero" data-act="nw" aria-label="Net worth, see breakdown">
@@ -3714,7 +3714,7 @@ function glassCard(a,tap,peek){const b=bankOf(a),n=cleanLast4(a.last4),v=balance
 function glassAll(tap){const L=bankCards();
   return glassHtml({bank:"All cards",kind:"Combined",num:`${L.length} cards`,say:`All ${L.length} cards combined`,label:cardTotals().owed>0.005?"Balance after what you owe":"Total balance",amt:cardTotals().net,flow:cardFlow(L.map(a=>a.name),S.month),act:tap?'data-act="allcards"':""})}
 function cardsHome(){const L=bankCards();if(!L.length)return"";
-  return `<section><div class="bchead"><h2>Your cards</h2><span class="small muted">${mLong(S.month)}</span></div><div class="bcstack">${L.length>1?L.map(a=>glassCard(a,true,true)).join("")+glassAll(true):glassCard(L[0],true)}</div>${L.length>1&&!cardTipSeen()?`<p class="small muted bctip">Hold a card, then drag to rearrange.</p>`:""}</section>`}
+  return `<section><div class="bchead"><h2>Your cards</h2><span class="small muted">${mLong(S.month)}</span></div><div class="bcstack">${L.length>1?L.map(a=>glassCard(a,true,true)).join("")+glassAll(true):glassCard(L[0],true)}</div>${L.length>1&&!cardTipSeen()?`<p class="small muted bctip">Hold a card, then drag to rearrange. <button class="linkbtn" data-act="cardtipx" style="font-size:inherit">Got it</button></p>`:""}</section>`}
 function cardTipSeen(){try{return !!localStorage.getItem("mt.cardtip")}catch(e){return true}}
 /* Hold a card in the stack to lift it, then drag. The others slide out of its way, and it settles into the gap when let go.
    "All cards" isn't part of this and stays in front. */
@@ -4597,7 +4597,7 @@ function openTx(init){
 }
 /* An iPhone opens its keyboard only during the tap, and not for a box that's still off screen, as this one is while the sheet
    slides up. So a hidden box already on the page takes the keyboard first and hands it over when the sheet arrives. */
-const KB=document.createElement("input");KB.id="kbfirst";KB.type="text";KB.inputMode="decimal";KB.autocomplete="off";KB.tabIndex=-1;KB.setAttribute("aria-hidden","true");document.body.appendChild(KB);
+const KB=document.createElement("input");KB.id="kbfirst";KB.type="text";KB.inputMode="decimal";KB.autocomplete="off";KB.tabIndex=-1;KB.setAttribute("aria-label","Amount");document.body.appendChild(KB);
 /* anything typed before the handover shows in the amount straight away */
 KB.addEventListener("input",()=>{const b=$("#famt");if(b){b.value=KB.value;b.dispatchEvent(new Event("input",{bubbles:true}))}});
 function focusAmt(){const a=$("#famt");if(!a||F.amount||F.newCat)return;const sh=$("#sheetHost .sheet.enter");
@@ -5384,7 +5384,9 @@ document.addEventListener("click",async e=>{
     case "quick":{readForm();const x=usualList(F.type).find(x=>x.desc===a.dataset.d);if(x){useUsual(x,true);drawSheet();if(!F.amount){const i=$("#famt");if(i)i.focus({preventScroll:true})}}break}
     case "dtoday":readForm();F.date=today();drawSheet();break;
     case "dyest":readForm();F.date=addDays(today(),-1);drawSheet();break;
-    case "saveagain":e.preventDefault();submitTx(true);break;
+    case "saveagain":e.preventDefault();/* keeps the phone's keyboard up while this one saves and the next form is drawn */
+      if(matchMedia("(pointer:coarse)").matches){readForm();KB.value="";KB.focus({preventScroll:true})}
+      Promise.resolve(submitTx(true)).finally(()=>{if(document.activeElement===KB)KB.blur()});break;
     case "catsave":if(F)once("cat",addCatFromSheet);break;
     case "del":
       if(!F.armed){readForm();F.armed=true;drawSheet();return}
@@ -5502,7 +5504,8 @@ document.addEventListener("click",async e=>{
     case "efm":{const c=JSON.parse(JSON.stringify(S.cfg));c.emergencyMonths=Math.max(1,Math.min(12,(+c.emergencyMonths||3)+(+a.dataset.d)));try{await S.db.doc("app/config").set(c);if(S.draft){S.draft.emergencyMonths=c.emergencyMonths;if(S.draftDirty)markDraft()}}catch(err){toast(dbMsg(err))}setTimeout(drawEF,30);break}
     case "cardpay":{const ac=accounts().find(x=>x.name===a.dataset.a);if(!ac)break;openTx({type:"Transfer",account:payFrom(ac),to:ac.name,amount:String(r2(cardOwed(ac))),desc:"Pay "+ac.name,touched:{type:1,account:1,to:1}});break}
     case "acctadd":openTx({type:"Expense",account:a.dataset.a,touched:{account:1}});break;
-    case "acctfix":openTx({type:"Transfer",account:a.dataset.from,to:a.dataset.a,amount:a.dataset.v,touched:{type:1,account:1,to:1}});break;
+    case "cardtipx":try{localStorage.setItem("mt.cardtip","1")}catch(err){}render();break;
+    case "odfix":openTx({type:"Transfer",account:a.dataset.from,to:a.dataset.a,amount:a.dataset.v,touched:{type:1,account:1,to:1}});break;
     case "acctmove":{const ac=accounts().find(x=>x.name===a.dataset.a);openTx(isInv(ac||{})||isSuper(ac||{})?{type:"Transfer",to:a.dataset.a,account:payFrom({}),touched:{type:1,to:1}}:{type:"Transfer",account:a.dataset.a,touched:{type:1,account:1}});break}
     case "retryload":if(S.db){S._resubN=0;S.state="loading";render();subscribe(S.db)}break;
     case "demo":enterDemo();break;
