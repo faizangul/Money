@@ -528,9 +528,9 @@ nav.tabs .add:focus:not(:focus-visible){outline:none}
 /* sheet */
 .scrim{position:fixed;inset:0;z-index:40;overscroll-behavior:contain;background:color-mix(in srgb,#000 45%,transparent);display:flex;align-items:flex-end;justify-content:center}
 .sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--surface);width:100%;max-width:560px;max-height:calc(100% - 24px - env(safe-area-inset-top,0px));overflow-y:auto;border-radius:20px 20px 0 0;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px;}
-.sheet.enter{animation:sheetin .4s cubic-bezier(.32,.72,0,1)}
+.sheet.enter,.sheet.cont{animation:sheetin .4s cubic-bezier(.32,.72,0,1)}
 @keyframes sheetin{from{transform:translateY(100%)}}
-.scrim:has(>.sheet.enter){animation:scrimin .3s cubic-bezier(.23,1,.32,1)}
+.scrim:has(>:is(.sheet.enter,.sheet.cont)){animation:scrimin .3s cubic-bezier(.23,1,.32,1)}
 @keyframes scrimin{from{background:transparent}}
 #sheetGhost{position:fixed;inset:0;z-index:41;pointer-events:none}
 #sheetGhost .scrim{transition:background .24s cubic-bezier(.23,1,.32,1)}
@@ -549,7 +549,7 @@ nav.tabs .add:focus:not(:focus-visible){outline:none}
 @keyframes mvinb{from{opacity:0;transform:translateX(-16px)}}
 /* charts grow in when a page opens */
 :is(#app.anim,.sheet.enter) :is(.bar,.gbar,.limitbar)>i,:is(#app.anim,.sheet.enter) .nwbar{animation:growx .6s cubic-bezier(.23,1,.32,1) .05s both}
-@keyframes growx{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes growx{from{clip-path:inset(0 100% 0 0 round 99px)}to{clip-path:inset(0 round 99px)}}
 :is(#app.anim,.sheet.enter) svg circle[stroke-dasharray]{animation:sweep .7s cubic-bezier(.23,1,.32,1) .05s both}
 @keyframes sweep{from{stroke-dasharray:0 1000}}
 :is(#app.anim,.sheet.enter) .nwline{animation:drawline .7s cubic-bezier(.23,1,.32,1) .05s both}
@@ -575,7 +575,7 @@ nav.tabs .add:focus:not(:focus-visible){outline:none}
 nav.tabs button svg,nav.tabs .add span{transition:transform .16s cubic-bezier(.23,1,.32,1)}
 nav.tabs button:active svg,nav.tabs .add:active span{transform:scale(.92)}
 .chip[aria-pressed],.seg button{transition:background-color .2s,color .2s,box-shadow .2s,transform .16s cubic-bezier(.23,1,.32,1)}
-@media (prefers-reduced-motion:reduce){.sheet.enter,.scrim:has(>.sheet.enter),#app.vin>*,#app.mvin>*,.stepbody.fwd,.stepbody.back,:is(#app.anim,.sheet.enter) *{animation:none!important}#sheetGhost{display:none}.subtabs .pill{transition:none}}
+@media (prefers-reduced-motion:reduce){.sheet.enter,.sheet.cont,.scrim:has(>:is(.sheet.enter,.sheet.cont)),#app.vin>*,#app.mvin>*,.stepbody.fwd,.stepbody.back,:is(#app.anim,.sheet.enter) *{animation:none!important}#sheetGhost{display:none}.subtabs .pill{transition:none}}
 .grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:4px auto 0;position:relative;cursor:grab;touch-action:none}
 .grab::before{content:"";position:absolute;inset:-14px -90px -10px}
 .sheet.dragging{transition:none!important;animation:none!important}
@@ -936,7 +936,7 @@ button.bcard:active{transform:scale(.98)}
 .cbars .bl{position:absolute;left:0;right:0;border-top:1.5px dashed color-mix(in srgb,var(--ink) 35%,transparent);pointer-events:none}
 .cbars .bl span{position:absolute;left:0;top:-17px;font-size:10.5px;color:var(--muted);background:var(--surface);padding:0 3px}
 :is(#app.anim,.sheet.enter) .cbars .cb i{animation:growy .6s cubic-bezier(.23,1,.32,1) both}
-@keyframes growy{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0)}}
+@keyframes growy{from{clip-path:inset(100% 0 0 0 round 7px 7px 3px 3px)}to{clip-path:inset(0 round 7px 7px 3px 3px)}}
 .gplan{margin:-6px 4px 4px;padding:10px 12px;border-radius:12px;background:var(--sunk);display:flex;flex-direction:column;gap:8px}
 .gplan.on{background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
 .gplan.behind{background:color-mix(in srgb,var(--c3) 11%,var(--surface))}
@@ -4212,8 +4212,8 @@ function clearSheet(){const host=$("#sheetHost"),el=host.firstElementChild;
   new MutationObserver(()=>{const sh=document.querySelector("#sheetHost .sheet");if(!sh||sh===cur)return;const prev=cur;cur=sh;
     if(sh.classList.contains("enter")){t0=performance.now();return}
     const gone=performance.now()-t0;if(!prev||RM()||gone>=D-20)return;
-    sh.classList.add("enter");sh.style.animationDelay=`-${Math.round(gone)}ms`;const sc=sh.parentElement;if(sc&&sc.classList.contains("scrim"))sc.style.animationDelay=`-${Math.round(gone)}ms`;
-    setTimeout(()=>{if(sh.isConnected){sh.classList.remove("enter");sh.style.animationDelay="";if(sc)sc.style.animationDelay=""}},D-gone+40)}).observe($("#sheetHost"),{childList:true,subtree:true});
+    sh.classList.add("cont");sh.style.animationDelay=`-${Math.round(gone)}ms`;const sc=sh.parentElement;if(sc&&sc.classList.contains("scrim"))sc.style.animationDelay=`-${Math.round(gone)}ms`;
+    setTimeout(()=>{if(sh.isConnected){sh.classList.remove("cont");sh.style.animationDelay="";if(sc)sc.style.animationDelay=""}},D-gone+40)}).observe($("#sheetHost"),{childList:true,subtree:true});
 })();
 function closeSheets(){AF=false;IM=null;GQ=null;F=null;P=null;V=null;W=null;Y=null;N=false;G=null;E=false;K=null;Q=null;SF=false;MB=null;RS=null;CH=null;AR=null;clearSheet()}
 function enterDemo(){if(S.demo)return;closeSheets();S.real={db:S.db};S.demo=true;S.draft=null;S.draftDirty=false;S.cfg=null;S.tx=[];S.props=[];S.view="home";S.month=ym(today());S.db=memDb(sampleStore());subscribe(S.db);window.scrollTo(0,0)}
