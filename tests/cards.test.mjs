@@ -126,3 +126,26 @@ test("the cards' styles don't reach other screens", () => {
   const goals = get("vGoalsList")();
   for (const c of mine) assert.ok(!new RegExp(`class="[^"]*\\b${c}\\b`).test(goals), c);
 });
+
+test("cards follow the saved order, a new one goes last, and nothing else is reordered", () => {
+  setup(TX);
+  get("cardOrderIn")(S.cfg, ["Visa", "Everyday", "Savings"]);
+  S.cfg.accounts.push({ name: "New", kind: "savings", opening: 0 });
+  assert.deepEqual(plain(get("bankCards")().map((a) => a.name)), ["Visa", "Everyday", "Savings", "New"]);
+  assert.deepEqual(plain(get("accounts")().map((a) => a.name)), [...ALL, "New"]);
+  const h = get("cardsHome")();
+  assert.ok(h.indexOf('data-a="Visa"') < h.indexOf('data-a="Everyday"') && h.lastIndexOf("data-a=") < h.indexOf('data-act="allcards"'));
+});
+
+test("the order survives renaming an account", () => {
+  setup([]);
+  get("cardOrderIn")(S.cfg, ["Visa", "Savings", "Everyday"]);
+  get("renameAcctIn")(S.cfg, "Savings", "Rainy day");
+  assert.deepEqual(plain(get("bankCards")().map((a) => a.name)), ["Visa", "Rainy day", "Everyday"]);
+});
+
+test("no two buttons share a name, so each one does its own job", () => {
+  const i = html.indexOf("  switch(act){"), names = [...html.slice(i, html.indexOf("\n});", i)).matchAll(/^ {4}(?:case "\w+":)+/gm)].flatMap((m) => [...m[0].matchAll(/"(\w+)"/g)].map((x) => x[1]));
+  assert.ok(names.length > 100, String(names.length));
+  assert.deepEqual(names.filter((n, k) => names.indexOf(n) !== k), []);
+});

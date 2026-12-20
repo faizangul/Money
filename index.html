@@ -305,7 +305,7 @@ window.claude={use:async n=>n==="db"?(await secretsReady,await ready?db:null):n=
 if("serviceWorker" in navigator&&location.protocol==="https:"){
 /* Tells people when a newer version is ready. BUILD must match the number in CACHE in sw.js (a test checks it).
    The page never reloads by itself, because someone could be halfway through an entry. */
-const BUILD=77;
+const BUILD=78;
 const offerUpdate=async()=>{
   if(document.getElementById("updbar"))return;
   let v=0;
@@ -815,6 +815,7 @@ body.pinon{overflow:hidden}body.pinon #app,body.pinon nav.tabs,body.pinon #sheet
 .nwchart{margin-top:8px}.nwchart svg{width:100%;height:auto;display:block;overflow:visible}
 .nwchart text{font-family:var(--body,inherit);font-variant-numeric:tabular-nums}
 .alloc .row .sw{width:10px;height:10px;border-radius:50%;flex:none;margin-right:10px}
+#kbfirst{position:fixed;top:30%;left:50%;width:1px;height:20px;padding:0;border:0;opacity:0;font-size:16px;pointer-events:none;z-index:-1}
 .actbar{display:flex;gap:8px}.actbar .search{flex:1;min-width:0;height:46px}.actbar .btn{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:46px}.actbar .btn svg{width:18px;height:18px}.actbar .btn b{min-width:20px;height:20px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-size:12px;line-height:20px;text-align:center}
 .actmon{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-right:4px}
 .setgrp{margin:6px 2px 2px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -841,6 +842,9 @@ body.pinon{overflow:hidden}body.pinon #app,body.pinon nav.tabs,body.pinon #sheet
   background:linear-gradient(140deg,color-mix(in srgb,var(--tint) 38%,#0B0F18) 0%,color-mix(in srgb,var(--tint) 20%,#0B0F18) 100%);box-shadow:0 14px 26px -16px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 0 rgba(255,255,255,.08)}
 button.bcard{cursor:pointer;transition:transform .16s ease-out}
 button.bcard:active{transform:scale(.98)}
+.bcstack.bcsort .bcard{transition:transform .25s cubic-bezier(.23,1,.32,1),scale .18s cubic-bezier(.23,1,.32,1)}
+.bcstack.bcsort .bcard.bclift{z-index:3;scale:1.035;transition:scale .18s cubic-bezier(.23,1,.32,1);box-shadow:0 18px 34px -10px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.34)}
+.bctip{text-align:center;margin:10px 0 0}
 .bcard::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.1) 0%,rgba(255,255,255,.02) 38%,rgba(255,255,255,.12) 39%,rgba(255,255,255,0) 66%)}
 .bcard .bctop,.bcard .bcnum,.bcard .bcfoot{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .bcard .bcbank{font-weight:700;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -859,7 +863,7 @@ button.bcard:active{transform:scale(.98)}
 .bcadd{margin:-2px 0 0;display:flex;justify-content:space-between;gap:12px}
 .bchead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px}
 .bchead h2{font-family:var(--display);font-weight:700;font-size:17px;margin:0;letter-spacing:-.005em}
-@media (prefers-reduced-motion:reduce){button.bcard{transition:none}button.bcard:active{transform:none}}
+@media (prefers-reduced-motion:reduce){button.bcard,.bcstack.bcsort .bcard,.bcstack.bcsort .bcard.bclift{transition:none;scale:none}button.bcard:active{transform:none}}
 .efdone{position:relative;overflow:hidden;isolation:isolate}
 .efdone>*:not(.cf){position:relative;z-index:1}
 .efdone .cf{z-index:0}
@@ -1950,7 +1954,7 @@ function homeAssemble(B,HO){const def=Object.keys(HTITLE).filter(k=>HO.includes(
 /* hold a section to rearrange */
 (()=>{let t=null,start=null,el=null,fired=0;
   const cancel=()=>{clearTimeout(t);t=null;if(el)el.classList.remove("pressing");el=null};
-  document.addEventListener("pointerdown",e=>{if(S.view!=="home"||S.homeEdit||e.button>0)return;const sec=e.target.closest&&e.target.closest("#app .hsec");if(!sec)return;
+  document.addEventListener("pointerdown",e=>{if(S.view!=="home"||S.homeEdit||e.button>0)return;const sec=e.target.closest&&e.target.closest("#app .hsec");if(!sec||e.target.closest(".bcstack .bcpeek"))return;
     start={x:e.clientX,y:e.clientY};el=sec;t=setTimeout(()=>{if(el)el.classList.add("pressing")},160);
     t=setTimeout(()=>{fired=Date.now();cancel();openHomeEdit()},520)},true);
   document.addEventListener("pointermove",e=>{if(start&&t&&(Math.abs(e.clientX-start.x)>9||Math.abs(e.clientY-start.y)>9)){cancel();start=null}},true);
@@ -1980,7 +1984,7 @@ function openHomeEdit(){const def=Object.keys(HTITLE);S.homeEdit={order:homeOrde
 })();
 /* cards that show on Home when switched on, and always in Insights */
 function overdrawn(bal){const L=accounts().filter(a=>a.kind!=="credit"&&!isInv(a)&&!isSuper(a)),rich=L.filter(a=>(bal[a.name]||0)>0).sort((a,b)=>bal[b.name]-bal[a.name])[0];
-  return L.filter(a=>(bal[a.name]||0)<-0.005).map(a=>`<div class="nudge calm" role="status"><p>${esc(a.name)} is <b class="amt short">${money(-bal[a.name])} overdrawn</b>.</p>${rich?`<button class="btn sm" data-act="acctfix" data-a="${esc(a.name)}" data-from="${esc(rich.name)}" data-v="${r2(-bal[a.name])}">Transfer</button>`:""}</div>`).join("")}
+  return L.filter(a=>(bal[a.name]||0)<-0.005).map(a=>`<div class="nudge calm" role="status"><p>${esc(a.name)} is <b class="amt short">${money(-bal[a.name])} overdrawn</b>.</p>${rich?`<button class="btn sm" data-act="odfix" data-a="${esc(a.name)}" data-from="${esc(rich.name)}" data-v="${r2(-bal[a.name])}">Transfer</button>`:""}</div>`).join("")}
 function nwHero(){
   const nw=netWorthAt(today()),pe=addDays(ym(today())+"-01",-1),nwp=S.tx.some(t=>t.date<=pe)?netWorthAt(pe):null,dl=nwp?nwFree(nw)-nwFree(nwp):null;
   return `<button class="card hero nwhero" data-act="nw" aria-label="Net worth, see breakdown">
@@ -3680,7 +3684,13 @@ document.addEventListener("change",e=>{if(e.target&&e.target.id==="chfile"&&e.ta
 /* Only the last 4 digits are ever kept, even if a whole card number is pasted in. Text, so 0123 keeps its zero. */
 function cleanLast4(v){return String(v==null?"":v).replace(/\D/g,"").slice(-4)}
 function isBankCard(a){return !!a&&!isInv(a)&&!isSuper(a)&&a.kind!=="cash"}
-function bankCards(){return accounts().filter(isBankCard)}
+/* in the order they were arranged; a new card goes last */
+function bankCards(){const at=a=>Number.isFinite(a.cardPos)?a.cardPos:1e9;return accounts().filter(isBankCard).sort((a,b)=>at(a)-at(b))}
+function cardOrderIn(cfg,names){(cfg.accounts||[]).forEach(a=>{const i=names.indexOf(a._orig||a.name);if(i>=0)a.cardPos=i});return cfg}
+async function saveCardOrder(names){const c=cardOrderIn(JSON.parse(JSON.stringify(S.cfg)),names);
+  if(S.draft){cardOrderIn(S.draft,names);if(S.draftDirty)LS.set("mt.sdraft",S.draft)}
+  try{localStorage.setItem("mt.cardtip","1")}catch(e){}
+  try{await S.db.doc("app/config").set(c)}catch(e){toast(dbMsg(e));render()}}
 /* Income and spending on some accounts in a month. Moving money between accounts, paying off a card and IOUs are neither,
    so adding cards together never counts the same money twice. Refunds lower spending, as in monthStats. */
 function cardFlow(names,m){const N=new Set(names),r={inc:0,out:0,byCat:{},txs:[]};
@@ -3704,7 +3714,38 @@ function glassCard(a,tap,peek){const b=bankOf(a),n=cleanLast4(a.last4),v=balance
 function glassAll(tap){const L=bankCards();
   return glassHtml({bank:"All cards",kind:"Combined",num:`${L.length} cards`,say:`All ${L.length} cards combined`,label:cardTotals().owed>0.005?"Balance after what you owe":"Total balance",amt:cardTotals().net,flow:cardFlow(L.map(a=>a.name),S.month),act:tap?'data-act="allcards"':""})}
 function cardsHome(){const L=bankCards();if(!L.length)return"";
-  return `<section><div class="bchead"><h2>Your cards</h2><span class="small muted">${mLong(S.month)}</span></div><div class="bcstack">${L.length>1?L.map(a=>glassCard(a,true,true)).join("")+glassAll(true):glassCard(L[0],true)}</div></section>`}
+  return `<section><div class="bchead"><h2>Your cards</h2><span class="small muted">${mLong(S.month)}</span></div><div class="bcstack">${L.length>1?L.map(a=>glassCard(a,true,true)).join("")+glassAll(true):glassCard(L[0],true)}</div>${L.length>1&&!cardTipSeen()?`<p class="small muted bctip">Hold a card, then drag to rearrange. <button class="linkbtn" data-act="cardtipx" style="font-size:inherit">Got it</button></p>`:""}</section>`}
+function cardTipSeen(){try{return !!localStorage.getItem("mt.cardtip")}catch(e){return true}}
+/* Hold a card in the stack to lift it, then drag. The others slide out of its way, and it settles into the gap when let go.
+   "All cards" isn't part of this and stays in front. */
+(()=>{let p=null,d=null,t=0,dropped=0;
+  const list=()=>[...document.querySelectorAll("#app .bcstack .bcpeek")],ty=x=>{const m=new DOMMatrixReadOnly(getComputedStyle(x).transform);return m.m42};
+  const put=()=>{const raw=d.cy-d.y0,lo=-d.idx*d.pitch,hi=(d.list.length-1-d.idx)*d.pitch,y=raw<lo?lo+(raw-lo)*.18:raw>hi?hi+(raw-hi)*.18:raw;
+    d.el.style.transform=`translateY(${y}px)`;const to=Math.max(0,Math.min(d.list.length-1,Math.round(d.idx+raw/d.pitch)));if(to===d.to)return;d.to=to;
+    d.list.forEach((x,i)=>{if(i!==d.idx)x.style.transform=`translateY(${i>d.idx&&i<=to?-d.pitch:i<d.idx&&i>=to?d.pitch:0}px)`});try{navigator.vibrate&&navigator.vibrate(6)}catch(e){}};
+  const lift=()=>{const L=list(),idx=L.indexOf(p.el);if(idx<0||L.length<2||S._vt){p=null;return}
+    d={el:p.el,list:L,idx,to:idx,y0:p.cy,cy:p.cy,id:p.id,pitch:L[1].offsetTop-L[0].offsetTop};p=null;d.el.parentNode.classList.add("bcsort");d.el.classList.add("bclift");d.el.style.transform="translateY(0px)";try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}};
+  const settle=cancel=>{const x=d;d=null;dropped=Date.now();if(!x.el.isConnected)return;const to=cancel?x.idx:x.to,box=x.el.parentNode,L=x.list;
+    const was=L.map((c,i)=>i*x.pitch+ty(c)),now=L.slice();now.splice(x.idx,1);now.splice(to,0,x.el);
+    /* the others move around it in the page, so the lifted card never leaves the document */
+    const ref=x.el.nextSibling;if(to>x.idx)L.slice(x.idx+1,to+1).forEach(c=>box.insertBefore(c,x.el));else L.slice(to,x.idx).forEach(c=>box.insertBefore(c,ref));
+    box.classList.remove("bcsort");L.forEach((c,i)=>{c.style.transition="none";c.style.transform=`translateY(${was[i]-now.indexOf(c)*x.pitch}px)`});void box.offsetWidth;
+    box.classList.add("bcsort");x.el.classList.remove("bclift");L.forEach(c=>{c.style.transition="";c.style.transform="translateY(0px)"});
+    setTimeout(()=>{box.classList.remove("bcsort");L.forEach(c=>{c.style.transform=""});if(to!==x.idx)saveCardOrder(now.map(c=>c.dataset.a))},RM()?0:260)};
+  const drop=()=>{clearTimeout(t);p=null};
+  document.addEventListener("pointerdown",e=>{if(S.view!=="home"||S.homeEdit||d||e.button>0||!e.isPrimary)return;const el=e.target.closest&&e.target.closest("#app .bcstack .bcpeek");if(!el)return;
+    drop();p={el,id:e.pointerId,x:e.clientX,y:e.clientY,cy:e.clientY};t=setTimeout(lift,330)},true);
+  document.addEventListener("pointermove",e=>{if(d&&e.pointerId===d.id){d.cy=e.clientY;put();return}if(!p||e.pointerId!==p.id)return;p.cy=e.clientY;if(Math.abs(e.clientX-p.x)>9||Math.abs(e.clientY-p.y)>9)drop()},true);
+  document.addEventListener("pointerup",e=>{drop();if(d&&e.pointerId===d.id)settle(false)},true);
+  document.addEventListener("pointercancel",e=>{drop();if(d&&e.pointerId===d.id)settle(true)},true);
+  /* the page must not scroll while a card is held */
+  $("#app").addEventListener("touchmove",e=>{if(d&&e.cancelable)e.preventDefault()},{passive:false});
+  document.addEventListener("click",e=>{if(d||Date.now()-dropped<400){e.preventDefault();e.stopPropagation();dropped=0}},true);
+  /* the same from a keyboard: Option and an arrow on a focused card */
+  document.addEventListener("keydown",e=>{if(!e.altKey||!/^Arrow(Up|Down)$/.test(e.key)||S.view!=="home")return;const el=e.target.closest&&e.target.closest("#app .bcstack .bcpeek");if(!el)return;e.preventDefault();
+    const L=list().map(c=>c.dataset.a),i=L.indexOf(el.dataset.a),j=i+(e.key==="ArrowUp"?-1:1);if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];
+    saveCardOrder(L).then(()=>setTimeout(()=>{const c=list()[j];if(c)c.focus()},60))});
+})();
 /* the month's transactions with All / Income / Expenses, shared by one card and all cards */
 function cardTxs(txs){const f=S.cardf||"all",list=f==="in"?txs.filter(t=>t.type==="Income"):f==="out"?txs.filter(t=>t.type==="Expense"):txs;
   return `<section class="card"><div class="head"><h2>Transactions</h2><span class="small muted">${list.length}</span></div>
@@ -4549,12 +4590,22 @@ let F=null;
 function openTx(init){
   const saved=!init?LS.get("mt.txdraft"):null;
   const old=!!saved&&!!saved.at&&Date.now()-saved.at>18e5;/* reopens by itself for half an hour, then it's offered */
-  if(saved&&!old){F=Object.assign(saved,{restored:true});drawSheet();return}
+  if(saved&&!old){F=Object.assign(saved,{restored:true});drawSheet();focusAmt();return}
   F=Object.assign({id:null,type:"Expense",amount:"",desc:"",category:"",account:defaultAccount(),to:"",person:"",date:today(),rec:"",touched:{},armed:false,err:""},init||{});
   F.more=!!F.id;F.waiting=old?{amount:saved.amount,desc:saved.desc}:null;drawSheet();
-  /* focused during the tap itself, because an iPhone only opens its keyboard then */
-  const a=$("#famt");if(a&&!F.amount&&!F.newCat)a.focus({preventScroll:true});
+  focusAmt();
 }
+/* An iPhone opens its keyboard only during the tap, and not for a box that's still off screen, as this one is while the sheet
+   slides up. So a hidden box already on the page takes the keyboard first and hands it over when the sheet arrives. */
+const KB=document.createElement("input");KB.id="kbfirst";KB.type="text";KB.inputMode="decimal";KB.autocomplete="off";KB.tabIndex=-1;KB.setAttribute("aria-label","Amount");document.body.appendChild(KB);
+/* anything typed before the handover shows in the amount straight away */
+KB.addEventListener("input",()=>{const b=$("#famt");if(b){b.value=KB.value;b.dispatchEvent(new Event("input",{bubbles:true}))}});
+function focusAmt(){const a=$("#famt");if(!a||F.amount||F.newCat)return;const sh=$("#sheetHost .sheet.enter");
+  if(!sh||!matchMedia("(pointer:coarse)").matches){a.focus({preventScroll:true});return}
+  KB.value="";KB.focus({preventScroll:true});
+  let done=false;const pass=()=>{if(done)return;done=true;if(document.activeElement!==KB)return;const b=$("#famt");if(!b){KB.blur();return}
+    b.focus({preventScroll:true});try{b.setSelectionRange(b.value.length,b.value.length)}catch(e){}};
+  sh.addEventListener("animationend",e=>{if(e.target===sh)pass()});setTimeout(pass,RM()?60:520)}
 function defaultAccount(){
   const last=[...S.tx].sort((a,b)=>(b.created||0)-(a.created||0))[0];
   return (last&&last.account)||(accounts()[0]&&accounts()[0].name)||"";
@@ -5333,7 +5384,9 @@ document.addEventListener("click",async e=>{
     case "quick":{readForm();const x=usualList(F.type).find(x=>x.desc===a.dataset.d);if(x){useUsual(x,true);drawSheet();if(!F.amount){const i=$("#famt");if(i)i.focus({preventScroll:true})}}break}
     case "dtoday":readForm();F.date=today();drawSheet();break;
     case "dyest":readForm();F.date=addDays(today(),-1);drawSheet();break;
-    case "saveagain":e.preventDefault();submitTx(true);break;
+    case "saveagain":e.preventDefault();/* keeps the phone's keyboard up while this one saves and the next form is drawn */
+      if(matchMedia("(pointer:coarse)").matches){readForm();KB.value="";KB.focus({preventScroll:true})}
+      Promise.resolve(submitTx(true)).finally(()=>{if(document.activeElement===KB)KB.blur()});break;
     case "catsave":if(F)once("cat",addCatFromSheet);break;
     case "del":
       if(!F.armed){readForm();F.armed=true;drawSheet();return}
@@ -5451,7 +5504,8 @@ document.addEventListener("click",async e=>{
     case "efm":{const c=JSON.parse(JSON.stringify(S.cfg));c.emergencyMonths=Math.max(1,Math.min(12,(+c.emergencyMonths||3)+(+a.dataset.d)));try{await S.db.doc("app/config").set(c);if(S.draft){S.draft.emergencyMonths=c.emergencyMonths;if(S.draftDirty)markDraft()}}catch(err){toast(dbMsg(err))}setTimeout(drawEF,30);break}
     case "cardpay":{const ac=accounts().find(x=>x.name===a.dataset.a);if(!ac)break;openTx({type:"Transfer",account:payFrom(ac),to:ac.name,amount:String(r2(cardOwed(ac))),desc:"Pay "+ac.name,touched:{type:1,account:1,to:1}});break}
     case "acctadd":openTx({type:"Expense",account:a.dataset.a,touched:{account:1}});break;
-    case "acctfix":openTx({type:"Transfer",account:a.dataset.from,to:a.dataset.a,amount:a.dataset.v,touched:{type:1,account:1,to:1}});break;
+    case "cardtipx":try{localStorage.setItem("mt.cardtip","1")}catch(err){}render();break;
+    case "odfix":openTx({type:"Transfer",account:a.dataset.from,to:a.dataset.a,amount:a.dataset.v,touched:{type:1,account:1,to:1}});break;
     case "acctmove":{const ac=accounts().find(x=>x.name===a.dataset.a);openTx(isInv(ac||{})||isSuper(ac||{})?{type:"Transfer",to:a.dataset.a,account:payFrom({}),touched:{type:1,to:1}}:{type:"Transfer",account:a.dataset.a,touched:{type:1,account:1}});break}
     case "retryload":if(S.db){S._resubN=0;S.state="loading";render();subscribe(S.db)}break;
     case "demo":enterDemo();break;
@@ -5663,12 +5717,12 @@ $("#mnext").addEventListener("click",()=>{S.month=shiftMonth(S.month,1);render()
     else if(!open&&locked){b.position="";b.top="";b.left="";b.right="";b.width="";r.overflow="";locked=false;window.scrollTo(0,y)}};
   /* keyboard and screen readers: move focus into a sheet when it opens, keep Tab inside it, and hand focus back when it closes */
   let back=null,wasOpen=false;
-  const focusSheet=()=>{const sh=host.querySelector(".sheet");if(!sh)return;if(sh.contains(document.activeElement))return;if(!sh.hasAttribute("tabindex"))sh.setAttribute("tabindex","-1");try{sh.focus({preventScroll:true})}catch(e){}};
+  const focusSheet=()=>{const sh=host.querySelector(".sheet");if(!sh)return;if(sh.contains(document.activeElement)||document.activeElement===KB)return;if(!sh.hasAttribute("tabindex"))sh.setAttribute("tabindex","-1");try{sh.focus({preventScroll:true})}catch(e){}};
   new MutationObserver(()=>{upd();const sh=host.querySelector(".sheet.enter");if(sh&&!sh.dataset.counted){sh.dataset.counted="1";runCounts(sh)}
     const open=!!host.querySelector(".sheet");
-    if(open&&!wasOpen){const ae=document.activeElement;back=ae&&ae!==document.body&&!host.contains(ae)?ae:null;setTimeout(focusSheet,90)}
+    if(open&&!wasOpen){const ae=document.activeElement;back=ae&&ae!==document.body&&ae!==KB&&!host.contains(ae)?ae:null;setTimeout(focusSheet,90)}
     else if(open&&!host.contains(document.activeElement)&&document.activeElement===document.body)setTimeout(focusSheet,0);
-    else if(!open&&wasOpen){const b=back;back=null;if(b&&b.isConnected&&document.activeElement===document.body)try{b.focus({preventScroll:true})}catch(e){}}
+    else if(!open&&wasOpen){if(document.activeElement===KB)KB.blur();const b=back;back=null;if(b&&b.isConnected&&document.activeElement===document.body)try{b.focus({preventScroll:true})}catch(e){}}
     wasOpen=open}).observe(host,{childList:true});
   document.addEventListener("keydown",e=>{if(e.key!=="Tab")return;const sh=host.querySelector(".sheet");if(!sh)return;
     const f=[...sh.querySelectorAll('button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary,a[href],[tabindex]:not([tabindex="-1"])')].filter(x=>x.offsetParent!==null);if(!f.length)return;
