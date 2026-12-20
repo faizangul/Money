@@ -106,7 +106,7 @@ test("no accounts yet, and a single account, both draw", () => {
 test("white text is readable on every bank colour and theme colour", () => {
   const pct = +/var\(--tint\) (\d+)%,#0B0F18\) 0%/.exec(html)[1] / 100, rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const base = rgb("#0B0F18");
-  const tints = [...get("BANKS").map((b) => b.bg), ...Object.values(get("CARDTINT")), ...[...html.matchAll(/--accent:(#[0-9A-Fa-f]{6})/g)].map((x) => x[1])];
+  const tints = [...get("BANKS").map((b) => b.bg), ...Object.values(get("CARDTINT")), ...get("SLEEVES").flatMap((x) => [x[2], x[3]]), ...[...html.matchAll(/--accent:(#[0-9A-Fa-f]{6})/g)].map((x) => x[1])];
   assert.ok(tints.length > 40);
   for (const t of tints) {
     // 0.12 is the brightest part of the shine over the gradient
@@ -148,4 +148,32 @@ test("no two buttons share a name, so each one does its own job", () => {
   const i = html.indexOf("  switch(act){"), names = [...html.slice(i, html.indexOf("\n});", i)).matchAll(/^ {4}(?:case "\w+":)+/gm)].flatMap((m) => [...m[0].matchAll(/"(\w+)"/g)].map((x) => x[1]));
   assert.ok(names.length > 100, String(names.length));
   assert.deepEqual(names.filter((n, k) => names.indexOf(n) !== k), []);
+});
+
+test("a card wears its sleeve, Default keeps the bank's colour, and All cards never changes", () => {
+  setup([]);
+  const before = get("glassAll")(true), visa = () => S.cfg.accounts.find((a) => a.name === "Visa");
+  const def = get("cardTints")(visa());
+  visa().sleeve = "sunset";
+  assert.deepEqual(plain(get("cardTints")(visa())), ["#FF8A3D", "#E0336E"]);
+  assert.ok(get("glassCard")(visa()).includes("--tint:#FF8A3D;--tint2:#E0336E"));
+  assert.equal(get("glassAll")(true), before);
+  visa().sleeve = "no such sleeve";
+  assert.deepEqual(plain(get("cardTints")(visa())), plain(def));
+  delete visa().sleeve;
+  assert.ok(!get("glassCard")(visa()).includes("--tint2"));
+  visa().sleeve = "gold";
+  get("renameAcctIn")(S.cfg, "Visa", "Travel card");
+  assert.equal(S.cfg.accounts.find((a) => a.name === "Travel card").sleeve, "gold");
+});
+
+test("the sleeve picker offers Default first, then every sleeve, with the current one marked", () => {
+  setup([]);
+  const a = S.cfg.accounts.find((x) => x.name === "Everyday");
+  a.sleeve = "gold";
+  const h = get("sleevePick")(a), keys = [...h.matchAll(/data-v="(\w*)"/g)].map((m) => m[1]);
+  assert.equal(keys[0], "");
+  assert.equal(keys.length, get("SLEEVES").length + 1);
+  assert.match(h, /data-v="gold" aria-pressed="true"/);
+  assert.match(h, /data-v="" aria-pressed="false"/);
 });
