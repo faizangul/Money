@@ -3729,6 +3729,7 @@ function cardTints(a){const v=sleeveOf(a);if(v)return [v[2],v[3]];const b=bankOf
 function sleevePick(a){const cur=sleeveOf(a)?a.sleeve:"",dt=cardTints(Object.assign({},a,{sleeve:""}))[0];
   const sw=(k,n,t1,t2)=>`<button type="button" class="bcslv" data-act="sleeve" data-a="${esc(a.name)}" data-v="${k}" aria-pressed="${cur===k}" aria-label="${esc(n)}" title="${esc(n)}" style="--tint:${t1};--tint2:${t2||t1}"><span></span></button>`;
   return `<div class="bcslvs"><p class="small muted bcslvlab">Card colour · <b>${esc(cur?sleeveOf(a)[1]:"Default")}</b></p><div class="bcslvrow" role="group" aria-label="Card colour">${sw("","Default",dt,"")}${SLEEVES.map(x=>sw(...x)).join("")}</div></div>`}
+let slvT=0;
 async function saveSleeve(name,k){const c=JSON.parse(JSON.stringify(S.cfg)),set=cfg=>(cfg.accounts||[]).forEach(a=>{if((a._orig||a.name)===name){if(k)a.sleeve=k;else delete a.sleeve}});set(c);
   if(S.draft){set(S.draft);if(S.draftDirty)LS.set("mt.sdraft",S.draft)}
   try{await S.db.doc("app/config").set(c)}catch(e){toast(dbMsg(e));render()}}
@@ -5548,11 +5549,11 @@ document.addEventListener("click",async e=>{
     case "efm":{const c=JSON.parse(JSON.stringify(S.cfg));c.emergencyMonths=Math.max(1,Math.min(12,(+c.emergencyMonths||3)+(+a.dataset.d)));try{await S.db.doc("app/config").set(c);if(S.draft){S.draft.emergencyMonths=c.emergencyMonths;if(S.draftDirty)markDraft()}}catch(err){toast(dbMsg(err))}setTimeout(drawEF,30);break}
     case "cardpay":{const ac=accounts().find(x=>x.name===a.dataset.a);if(!ac)break;openTx({type:"Transfer",account:payFrom(ac),to:ac.name,amount:String(r2(cardOwed(ac))),desc:"Pay "+ac.name,touched:{type:1,account:1,to:1}});break}
     case "acctadd":openTx({type:"Expense",account:a.dataset.a,touched:{account:1}});break;
-    case "sleeve":{const k=a.dataset.v,nm=a.dataset.a,acc=accounts().find(x=>x.name===nm);if(!acc||(acc.sleeve||"")===k)break;
+    case "sleeve":{const k=a.dataset.v,nm=a.dataset.a,acc=accounts().find(x=>x.name===nm);if(!acc||a.getAttribute("aria-pressed")==="true")break;
       /* the card changes colour where it is, then the choice is saved */
       const [t1,t2]=cardTints(Object.assign({},acc,{sleeve:k})),card=document.querySelector("#app .bcard");if(card){card.style.setProperty("--tint",t1);if(t2)card.style.setProperty("--tint2",t2);else card.style.removeProperty("--tint2")}
       a.parentNode.querySelectorAll(".bcslv").forEach(b=>b.setAttribute("aria-pressed",String(b===a)));const lb=document.querySelector("#app .bcslvlab b");if(lb)lb.textContent=a.getAttribute("aria-label");
-      try{navigator.vibrate&&navigator.vibrate(6)}catch(err){}setTimeout(()=>saveSleeve(nm,k),RM()?0:320);break}
+      try{navigator.vibrate&&navigator.vibrate(6)}catch(err){}clearTimeout(slvT);slvT=setTimeout(()=>{if((acc.sleeve||"")!==k)saveSleeve(nm,k)},RM()?0:320);break}
     case "cardtipx":try{localStorage.setItem("mt.cardtip","1")}catch(err){}render();break;
     case "odfix":openTx({type:"Transfer",account:a.dataset.from,to:a.dataset.a,amount:a.dataset.v,touched:{type:1,account:1,to:1}});break;
     case "acctmove":{const ac=accounts().find(x=>x.name===a.dataset.a);openTx(isInv(ac||{})||isSuper(ac||{})?{type:"Transfer",to:a.dataset.a,account:payFrom({}),touched:{type:1,to:1}}:{type:"Transfer",account:a.dataset.a,touched:{type:1,account:1}});break}

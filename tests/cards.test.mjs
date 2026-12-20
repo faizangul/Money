@@ -162,7 +162,9 @@ test("a card wears its sleeve, Default keeps the bank's colour, and All cards ne
   assert.deepEqual(plain(get("cardTints")(visa())), plain(def));
   delete visa().sleeve;
   assert.ok(!get("glassCard")(visa()).includes("--tint2"));
+  visa().sleeve = "gold";
   get("renameAcctIn")(S.cfg, "Visa", "Travel card");
+  assert.equal(S.cfg.accounts.find((a) => a.name === "Travel card").sleeve, "gold");
 });
 
 test("the sleeve picker offers Default first, then every sleeve, with the current one marked", () => {
