@@ -265,8 +265,8 @@ function wipeCard(){return `<section class="card"><div class="head"><h2>Start ov
     ${wipeAsk?`<div class="notice" style="background:var(--neg-soft);color:var(--neg);display:flex;flex-direction:column;gap:10px">
       <span><b>Erase everything on this phone?</b> All ${countTx(store)} transactions, your accounts, budgets and settings will be deleted. This can't be undone unless you have a backup.</span>
       <span class="btnrow"><button class="btn danger armed" data-act="mtwipeyes">Erase all data</button><button class="btn" data-act="mtwipeno">Cancel</button></span></div>`
-    :`<p class="small muted" style="margin:0 0 10px">Delete everything on this phone and set the app up from scratch. Back up first if you might want it later.</p>
-      <button class="btn danger" data-act="mtwipe">Erase all data</button>`}</section>`;
+    :`<p class="small muted" style="margin:0 0 10px">Delete everything on this phone and set the app up from scratch. ${meta.lastBackup?`Your last backup was ${ago(meta.lastBackup)}.`:"You haven't made a backup yet."}</p>
+      <div class="btnrow"><button class="btn" data-go="data">Back up first</button><button class="btn danger" data-act="mtwipe">Erase all data</button></div>`}</section>`;
 }
 function nudge(){
   if(!store["app/config"])return"";
@@ -299,7 +299,7 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("change",e=>{if(e.target.id==="mtfile"&&e.target.files&&e.target.files[0]){readFile(e.target.files[0]);e.target.value=""}});
 
-window.__mt={card,nudge,last:()=>ago(meta.lastBackup),firstRun,eraseAll,secret,bio,notify,ready:secretsReady};
+window.__mt={card,nudge,last:()=>meta.lastBackup?ago(meta.lastBackup):"",firstRun,eraseAll,secret,bio,notify,ready:secretsReady};
 /* the database waits for the PIN settings, so the lock screen is up before any data shows */
 window.claude={use:async n=>n==="db"?(await secretsReady,await ready?db:null):n==="downloads"?downloads:null};
 if("serviceWorker" in navigator&&location.protocol==="https:"){
@@ -3160,7 +3160,7 @@ document.addEventListener("change",e=>{if(!IM)return;const el=e.target;
   if(el.dataset.imdel!==undefined){const x=(IM.extra||[]).find(y=>y.id===el.dataset.imdel);if(x)x.del=el.checked;drawImport();return}});
 function imApplyAns(){for(const r of IM.rows){if(r.fix||r.dup||r.why!=="ask")continue;const a=IM.ans[r.i];if(a!==undefined){r.sel=a;r.on=!!a&&a!=="X|"}}}
 
-function backedUp(){return window.__mt&&window.__mt.last&&!S.demo?`Last backup ${window.__mt.last()}`:S.cfg&&S.cfg.lastBackup?`Last backup ${shortDate(S.cfg.lastBackup)} ${S.cfg.lastBackup.slice(0,4)}`:"Keep a copy somewhere safe"}
+function backedUp(){const l=window.__mt&&window.__mt.last&&!S.demo?window.__mt.last():"";return l?`Last backup ${l}`:S.cfg&&S.cfg.lastBackup?`Last backup ${shortDate(S.cfg.lastBackup)} ${S.cfg.lastBackup.slice(0,4)}`:"Keep a copy somewhere safe"}
 function vMore(){
   const ppl=people(),tt=tradingTotals(),loans=loanRows(),w=work(),tr=activeTrip();
   const net=ppl.reduce((s,p)=>s+p.net,0),left=w.shifts.filter(s=>!s.off&&s.date>today()).length;
@@ -4531,9 +4531,9 @@ Object.assign(SICON,{filter:SV('<path d="M4 7h16M7 12h10M10 17h4"/>'),coins:SV('
 /* a picture for a category, worked out from its name; the first match wins, and no match keeps its first letter */
 const CATI=[[/trading|prop firm|payout|crypto|shares|invest|dividend/,SICON.chart],[/grocer|supermarket/,SV('<path d="M3 4h2.500l2 11h10l2-8H6.500"/><circle cx="9" cy="19" r="1.500"/><circle cx="16.500" cy="19" r="1.500"/>')],
   [/coffee|cafe/,SV('<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M8.500 3v3M12.500 3v3"/>')],[/alcohol|drinks|\bbar\b|\bpub\b/,SV('<path d="M5 4h14l-7 8zM12 12v7M8 20h8"/>')],
-  [/eat|food|restaurant|takeaway|dining|lunch|dinner/,SV('<path d="M7 3v7M4.500 3v4.500a2.500 2.500 0 0 0 5 0V3M7 10v11M17 3c-2 1-3 3.500-3 6.500V13h3zM17 13v8"/>')],[/fuel|petrol|\bcar\b|parking|\brego\b/,ICONS.car],
-  [/transport|bus|train|opal|uber|taxi|commut/,SV('<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M8 17l-1.500 3M16 17l1.500 3"/><circle cx="8.500" cy="14" r=".6"/><circle cx="15.500" cy="14" r=".6"/>')],
-  [/rent\b|mortgage|housing|\bhome\b/,ICONS.home],[/household|clean|laundry|furnitur/,SV('<rect x="5" y="3" width="14" height="18" rx="2.500"/><circle cx="12" cy="13" r="4.500"/><path d="M8 6.500h2"/>')],
+  [/\beat|food|restaurant|takeaway|dining|lunch|dinner/,SV('<path d="M7 3v7M4.500 3v4.500a2.500 2.500 0 0 0 5 0V3M7 10v11M17 3c-2 1-3 3.500-3 6.500V13h3zM17 13v8"/>')],[/fuel|petrol|\bcar\b|parking|\brego\b/,ICONS.car],
+  [/transport|\bbus(es)?\b|\btrains?\b|opal|uber|taxi|commut/,SV('<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M8 17l-1.500 3M16 17l1.500 3"/><circle cx="8.500" cy="14" r=".6"/><circle cx="15.500" cy="14" r=".6"/>')],
+  [/\brent\b|mortgage|housing|\bhome\b/,ICONS.home],[/household|clean|laundry|furnitur/,SV('<rect x="5" y="3" width="14" height="18" rx="2.500"/><circle cx="12" cy="13" r="4.500"/><path d="M8 6.500h2"/>')],
   [/phone|mobile|internet|data plan/,SV('<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 18h2"/>')],[/electric|power|energy|\bgas\b|utilit|water/,SV('<path d="M13 3L5 13.500h6L10 21l8-10.500h-6z"/>')],
   [/subscri|stream|netflix|spotify|software/,SV('<path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5"/>')],[/smok|vap|cigar|tobacco/,SV('<path d="M3 15h13v3.500H3zM19 15v3.500M16 11c0-2-2.500-2-2.500-4M19.500 11c0-3-2.500-3-2.500-6"/>')],
   [/health|medic|doctor|dentist|pharm|chemist/,SV('<path d="M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20z"/>')],[/gym|fitness|sport/,SV('<path d="M3 12h18M6 8v8M18 8v8M8.500 6v12M15.500 6v12"/>')],

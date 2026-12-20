@@ -44,6 +44,8 @@ test("categories get a picture from their name, or keep their first letter", () 
   const icon = get("catIcon");
   for (const c of ["Groceries", "Eating out", "Rent", "Transport", "Subscriptions", "Phone", "Salary", "Interest", "Trading – Prop firm fees", "Clothes"]) assert.match(icon(c), /^<svg/, c);
   assert.notEqual(icon("Rent"), icon("Trading – Payout"));
+  assert.equal(icon("Business income"), icon("Salary"));
+  for (const c of ["Training", "Theatre", "Heating", "Parents"]) assert.equal(icon(c), "", c); // part of a word isn't a match
   assert.equal(icon("Zzz"), ""); assert.equal(icon("Catering"), ""); assert.equal(icon(undefined), "");
   assert.match(get("vActivity")(), /aria-hidden="true">Z<\/span>/);
 });
