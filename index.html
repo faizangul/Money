@@ -305,7 +305,7 @@ window.claude={use:async n=>n==="db"?(await secretsReady,await ready?db:null):n=
 if("serviceWorker" in navigator&&location.protocol==="https:"){
 /* Tells people when a newer version is ready. BUILD must match the number in CACHE in sw.js (a test checks it).
    The page never reloads by itself, because someone could be halfway through an entry. */
-const BUILD=80;
+const BUILD=81;
 const offerUpdate=async()=>{
   if(document.getElementById("updbar"))return;
   let v=0;
@@ -1598,6 +1598,11 @@ function upcomingIn(from,to){
 function bnplDates(b){const n=Math.max(0,Math.min(60,Math.round(+b.count||0)));if(!n||!/^\d{4}-\d{2}-\d{2}$/.test(b.next||""))return[];const r={anchor:b.next,cadence:b.cad||"fortnight"},out=[];for(let k=0;k<n;k++)out.push(occAt(r,k));return out}
 function bnplItem(b){if(!(+b.amount>0)||!b.next)return null;return {id:"bnpl:"+b.id,desc:"Afterpay"+(b.name?" · "+b.name:""),type:"Expense",category:b.category||"",account:b.from&&accounts().some(a=>a.name===b.from)?b.from:payFrom({}),amount:r2(+b.amount),cadence:b.cad||"fortnight",anchor:b.next,skipped:b.skipped||[],bnplId:b.id}}
 /* payments still to make on a purchase, as of a date: not yet logged by then, and not skipped */
+/* the same clean-up wherever a purchase is saved */
+function cleanBnpl(x){x.name=String(x.name||"").trim();x.amount=r2(+x.amount||0);x.count=Math.max(0,Math.min(60,Math.round(+x.count||0)));x.id=x.id||"b"+Math.random().toString(36).slice(2,8);x.cad=x.cad||"fortnight";x.skipped=x.skipped||[];return x}
+/* everything still to pay, and the next payment (several purchases due the same day add up) */
+function bnplSum(){const all=((S.cfg&&S.cfg.bnpl)||[]).map(b=>({b,l:bnplLeft(b)})),on=all.filter(x=>x.l.n>0),dates=on.map(x=>x.l.next).filter(Boolean).sort(),next=dates[0]||null;
+  return {all,on,owing:r2(on.reduce((t,x)=>t+x.l.owing,0)),next,nextAmt:r2(on.filter(x=>x.l.next===next).reduce((t,x)=>t+(+x.b.amount||0),0))}}
 function bnplLeft(b,upTo){const t0=upTo||today(),paid=new Set(S.tx.filter(x=>x.rec&&x.date<=t0).map(x=>x.rec)),sk=b.skipped||[];
   const left=bnplDates(b).filter(d=>!paid.has("bnpl:"+b.id+"@"+d)&&!sk.includes(d));return {n:left.length,owing:r2(left.length*(+b.amount||0)),next:left.find(d=>d>=today())||left[0]||null}}
 function dueByKey(k){const d=k.slice(k.lastIndexOf("@")+1);return upcoming().find(x=>x.key===k)||(/^\d{4}-\d{2}-\d{2}$/.test(d)?upcomingIn(addDays(d,-MOVE_CAP),addDays(d,MOVE_CAP)).find(x=>x.key===k):null)}
@@ -1905,7 +1910,7 @@ function draw(){syncRegion();
   document.querySelectorAll("nav.tabs [data-go]").forEach(b=>{
     const v=b.dataset.go;const on=v===S.view||(v==="home"&&(S.view==="acct"||S.view==="cards"))||(v==="more"&&["people","trading","loans","settings","plan","tax","calendar","trips","work","data"].includes(S.view));
     on?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current")});
-  const titles={data:"Backup and export",acct:S.acct||"Account",cards:"All cards",calendar:"Calendar",trips:"Trips",work:"Work and pay",insights:"Insights",plan:"Money methods",home:"Money",activity:"Activity",budget:"Budget",more:"More",tax:"Tax time",people:feat("loans")?(feat("people")?"People and loans":"Loans"):"People",trading:"Prop trading",loans:"Loans",settings:S.sset?({accounts:"Accounts",budget:"Budget",bills:"Bills and pay",goals:"Goals",loans:"Loans",you:"Profile and look",reminders:"Reminders",track:"What to track",methods:"Money methods"}[S.sset]||"Settings"):"Settings"};
+  const titles={bnpl:"Afterpay",data:"Backup and export",acct:S.acct||"Account",cards:"All cards",calendar:"Calendar",trips:"Trips",work:"Work and pay",insights:"Insights",plan:"Money methods",home:"Money",activity:"Activity",budget:"Budget",more:"More",tax:"Tax time",people:feat("loans")?(feat("people")?"People and loans":"Loans"):"People",trading:"Prop trading",loans:"Loans",settings:S.sset?({accounts:"Accounts",budget:"Budget",bills:"Bills and pay",goals:"Goals",loans:"Loans",you:"Profile and look",reminders:"Reminders",track:"What to track",methods:"Money methods"}[S.sset]||"Settings"):"Settings"};
   $("#ttl").textContent=titles[S.view]||"Money Tracker";
   {const bb=$("#backbtn");if(bb){const pv=S.hist.length?S.hist[S.hist.length-1]:null;bb.hidden=!pv;if(pv)bb.setAttribute("aria-label","Back to "+((titles[pv.view]||"previous screen").replace(/^Money$/,"Home")))}}
   if(S.view==="budget"){S.view="insights";S.itab="budget"}
@@ -1917,7 +1922,7 @@ function draw(){syncRegion();
   if(S.state==="error"){app.innerHTML=`<div class="card empty"><h2>Can't reach your data right now</h2><p class="muted">Nothing is lost. Check your connection, then try again.</p><p><button class="btn primary" data-act="retryload">Try again</button></p></div>`;return}
   if(S.state==="nodb"){app.innerHTML=`<div class="card empty"><h2>Couldn't open your data</h2><p class="muted">Money Tracker couldn't read its storage on this device. Close the app fully and open it again. Your data hasn't been deleted.</p></div>`;return}
   if(!S.cfg){app.innerHTML=vWelcome();return}
-  const v={data:vData,home:vHome,activity:vActivity,budget:vBudget,more:vMore,people:vPeople,trading:vTrading,loans:vLoans,settings:vSettings,plan:vPlan,tax:vTax,insights:vInsights,budget:vInsights,acct:vAcct,cards:vCards,calendar:vCal,trips:vTrips,work:vWork}[S.view]||vHome;
+  const v={bnpl:vBnpl,data:vData,home:vHome,activity:vActivity,budget:vBudget,more:vMore,people:vPeople,trading:vTrading,loans:vLoans,settings:vSettings,plan:vPlan,tax:vTax,insights:vInsights,budget:vInsights,acct:vAcct,cards:vCards,calendar:vCal,trips:vTrips,work:vWork}[S.view]||vHome;
   const vkey=[S.view,S.view==="insights"?S.itab:"",S.acct||"",S.sset||""].join("|"),mkey=vkey+"|"+S.month,prevTab=S._vkey&&S._vkey.split("|")[0]===S.view&&S.view==="insights"?S._vkey.split("|")[1]:null;
   const pillFrom=(()=>{const t=document.querySelector("#app .subtabs .pill");return t?{x:t.style.transform,w:t.style.width,k:t.dataset.k}:null})();
   app.innerHTML=(S.demo?`<div class="demobar" role="status"><p><b>Sample data.</b> Explore freely, nothing here is saved.</p><button class="btn sm" data-act="demoexit">Exit</button></div>`:"")+v();
@@ -3708,7 +3713,7 @@ function cleanLast4(v){return String(v==null?"":v).replace(/\D/g,"").slice(-4)}
 function isBankCard(a){return !!a&&!isInv(a)&&!isSuper(a)&&a.kind!=="cash"}
 /* in the order they were arranged; a new card goes last */
 function bankCards(){const at=a=>Number.isFinite(a.cardPos)?a.cardPos:1e9;return accounts().filter(isBankCard).sort((a,b)=>at(a)-at(b))}
-function cardOrderIn(cfg,names){(cfg.accounts||[]).forEach(a=>{const i=names.indexOf(a._orig||a.name);if(i>=0)a.cardPos=i});return cfg}
+function cardOrderIn(cfg,names){(cfg.accounts||[]).forEach(a=>{const i=names.indexOf(a._orig||a.name);if(i>=0)a.cardPos=i});const j=names.indexOf("__afterpay");if(j>=0)cfg.bnplPos=j;return cfg}
 async function saveCardOrder(names){const c=cardOrderIn(JSON.parse(JSON.stringify(S.cfg)),names);
   if(S.draft){cardOrderIn(S.draft,names);if(S.draftDirty)LS.set("mt.sdraft",S.draft)}
   try{localStorage.setItem("mt.cardtip","1")}catch(e){}
@@ -3720,7 +3725,7 @@ function cardFlow(names,m){const N=new Set(names),r={inc:0,out:0,byCat:{},txs:[]
     if(t.type==="Income")r.inc+=v;else if(t.type==="Expense"){r.out+=v;r.byCat[t.category]=(r.byCat[t.category]||0)+v}}
   r.inc=r2(r.inc);r.out=r2(r.out);r.txs.sort((x,y)=>y.date.localeCompare(x.date)||(y.created||0)-(x.created||0));return r}
 function cardTotals(bal){bal=bal||balances();let have=0,owed=0;for(const a of bankCards()){const b=bal[a.name]||0;if(a.kind==="credit"&&b<0)owed-=b;else have+=b}return {have:r2(have),owed:r2(owed),net:r2(have-owed)}}
-const CARDTINT={everyday:"#3B7BFF",savings:"#14A58F",credit:"#8F5CF7"};
+const CARDTINT={everyday:"#3B7BFF",savings:"#14A58F",credit:"#8F5CF7",bnpl:"#E8615A"};
 /* colours a card can wear instead of its bank's; none picked means the bank's own */
 const SLEEVES=[["graphite","Graphite","#8A93A6","#2E3442"],["midnight","Midnight","#3557FF","#121C66"],["ocean","Ocean","#00A6D6","#1F5CFF"],["aurora","Aurora","#22D3EE","#A855F7"],
   ["emerald","Emerald","#10B981","#065F46"],["violet","Violet","#8F5CF7","#C04CF0"],["rose","Rose gold","#F49AB8","#C77B62"],["ruby","Ruby","#E11D48","#7F1D3A"],["sunset","Sunset","#FF8A3D","#E0336E"],["gold","Gold","#E8B33A","#8A5A12"]];
@@ -3730,25 +3735,35 @@ function sleevePick(a){const cur=sleeveOf(a)?a.sleeve:"",dt=cardTints(Object.ass
   const sw=(k,n,t1,t2)=>`<button type="button" class="bcslv" data-act="sleeve" data-a="${esc(a.name)}" data-v="${k}" aria-pressed="${cur===k}" aria-label="${esc(n)}" title="${esc(n)}" style="--tint:${t1};--tint2:${t2||t1}"><span></span></button>`;
   return `<div class="bcslvs"><p class="small muted bcslvlab">Card colour · <b>${esc(cur?sleeveOf(a)[1]:"Default")}</b></p><div class="bcslvrow" role="group" aria-label="Card colour">${sw("","Default",dt,"")}${SLEEVES.map(x=>sw(...x)).join("")}</div></div>`}
 let slvT=0;
-async function saveSleeve(name,k){const c=JSON.parse(JSON.stringify(S.cfg)),set=cfg=>(cfg.accounts||[]).forEach(a=>{if((a._orig||a.name)===name){if(k)a.sleeve=k;else delete a.sleeve}});set(c);
+async function saveSleeve(name,k){const c=JSON.parse(JSON.stringify(S.cfg)),set=cfg=>{if(name===BNPL_KEY){if(k)cfg.bnplSleeve=k;else delete cfg.bnplSleeve;return}(cfg.accounts||[]).forEach(a=>{if((a._orig||a.name)===name){if(k)a.sleeve=k;else delete a.sleeve}})};set(c);
   if(S.draft){set(S.draft);if(S.draftDirty)LS.set("mt.sdraft",S.draft)}
   try{await S.db.doc("app/config").set(c)}catch(e){toast(dbMsg(e));render()}}
 /* o: {tint,bank,kind,num,say,label,amt,flow,act}; with act it's a button, otherwise just the picture */
 function glassHtml(o){const tag=o.act?"button":"div";
-  return `<${tag} class="bcard${o.peek?" bcpeek":""}"${o.tint?` style="--tint:${o.tint}${o.tint2?`;--tint2:${o.tint2}`:""}"`:""}${o.act?` ${o.act} aria-label="${esc(`${o.say}. ${o.label} ${money(o.amt)}. Income ${money0(o.flow.inc)}, spent ${money0(o.flow.out)} in ${mLong(S.month)}`)}"`:""}>${o.peek?`
-    <span class="bctop"><span class="bcbank">${esc(o.bank)}</span>${/\d/.test(o.num)?`<span class="bcdig">${esc(o.num.replace("••••","••"))}</span>`:""}<span class="bcamt num">${money(o.amt)}</span></span>
-    <span class="bcsub num"><span>Income ${money0(o.flow.inc)} · Spent ${money0(o.flow.out)}</span><span>${esc(o.label)}</span></span>`:`
+  return `<${tag} class="bcard${o.peek?" bcpeek":""}"${o.tint?` style="--tint:${o.tint}${o.tint2?`;--tint2:${o.tint2}`:""}"`:""}${o.act?` ${o.act} aria-label="${esc(o.aria||`${o.say}. ${o.label} ${money(o.amt)}. Income ${money0(o.flow.inc)}, spent ${money0(o.flow.out)} in ${mLong(S.month)}`)}"`:""}>${o.peek?`
+    <span class="bctop"><span class="bcbank">${esc(o.bank)}</span>${!o.plain&&/\d/.test(o.num)?`<span class="bcdig">${esc(o.num.replace("••••","••"))}</span>`:""}<span class="bcamt num">${money(o.amt)}</span></span>
+    <span class="bcsub num"><span>${o.sub||`Income ${money0(o.flow.inc)} · Spent ${money0(o.flow.out)}`}</span><span>${esc(o.label)}</span></span>`:`
     <span class="bctop"><span class="bcbank">${esc(o.bank)}</span><span class="bckind">${esc(o.kind)}</span></span>
-    <span class="bcnum"><span class="bcchip" aria-hidden="true"></span><span class="bcissuer">${esc(o.issuer||"")}</span><span class="${/cards$/.test(o.num)?"":"bcdots"}">${esc(o.num)}</span></span>
+    <span class="bcnum"><span class="bcchip" aria-hidden="true"></span><span class="bcissuer">${esc(o.issuer||"")}</span><span class="${o.plain||/cards$/.test(o.num)?"":"bcdots"}">${esc(o.num)}</span></span>
     <span class="bclab">${esc(o.label)}</span><span class="bcbal num">${money(o.amt)}</span>
-    <span class="bcfoot num"><span>Income <b>${money0(o.flow.inc)}</b></span><span>Spent <b>${money0(o.flow.out)}</b></span></span>`}</${tag}>`}
+    <span class="bcfoot num">${o.foot||`<span>Income <b>${money0(o.flow.inc)}</b></span><span>Spent <b>${money0(o.flow.out)}</b></span>`}</span>`}</${tag}>`}
 function glassCard(a,tap,peek){const n=cleanLast4(a.last4),v=balances()[a.name]||0,cr=a.kind==="credit",[t1,t2]=cardTints(a);
   return glassHtml({peek,tint:t1,tint2:t2,bank:a.name,issuer:a.bank||"",kind:(KINDS.find(k=>k[0]===a.kind)||KINDS[0])[1],num:n?"•••• "+n:"••••",say:a.name+(n?", ending "+n:""),
     label:cr?(v>0.005?"In credit":"You owe"):"Balance",amt:cr?Math.abs(v):v,flow:cardFlow([a.name],S.month),act:tap?`data-act="acct" data-a="${esc(a.name)}"`:""})}
 function glassAll(tap){const L=bankCards();
   return glassHtml({bank:"All cards",kind:"Combined",num:`${L.length} cards`,say:`All ${L.length} cards combined`,label:cardTotals().owed>0.005?"Balance after what you owe":"Total balance",amt:cardTotals().net,flow:cardFlow(L.map(a=>a.name),S.month),act:tap?'data-act="allcards"':""})}
-function cardsHome(){const L=bankCards();if(!L.length)return"";
-  return `<section><div class="bchead"><h2>Your cards</h2><span class="small muted">${mLong(S.month)}</span></div><div class="bcstack">${L.length>1?L.map(a=>glassCard(a,true,true)).join("")+glassAll(true):glassCard(L[0],true)}</div>${L.length>1&&!cardTipSeen()?`<p class="small muted bctip">Hold a card, then drag to rearrange. <button class="linkbtn" data-act="cardtipx" style="font-size:inherit">Got it</button></p>`:""}</section>`}
+/* Afterpay sits in the stack like a card, but it isn't an account: it has no balance and isn't in All cards */
+const BNPL_KEY="__afterpay";
+const bnplPseudo=()=>({name:BNPL_KEY,kind:"bnpl",sleeve:S.cfg&&S.cfg.bnplSleeve});
+function bnplCard(tap,peek){const s=bnplSum(),n=s.on.length,[t1,t2]=cardTints(bnplPseudo()),nx=s.next?`${money0(s.nextAmt)} on ${shortDate(s.next)}`:"";
+  return glassHtml({peek,plain:true,tint:t1,tint2:t2,bank:"Afterpay",issuer:"",kind:"Pay later",num:"",say:"Afterpay",label:"Still to pay",amt:s.owing,
+    sub:n?`Next ${nx}`:"Nothing to pay",foot:n?`<span>Next <b>${nx}</b></span><span>${n} on the go</span>`:`<span>Nothing on the go</span>`,
+    aria:`Afterpay. Still to pay ${money(s.owing)}. ${n} purchase${n===1?"":"s"} on the go${nx?", next "+nx:""}`,act:tap?`data-act="bnplopen" data-a="${BNPL_KEY}"`:""})}
+function stackItems(){const at=x=>Number.isFinite(x)?x:1e9,L=bankCards().map(a=>({a,pos:at(a.cardPos)}));if(feat("bnpl"))L.push({bnpl:1,pos:Number.isFinite(S.cfg.bnplPos)?S.cfg.bnplPos:1e9+1});return L.sort((x,y)=>x.pos-y.pos)}
+function cardsHome(){const I=stackItems();if(!I.length)return"";const one=(x,peek)=>x.bnpl?bnplCard(true,peek):glassCard(x.a,true,peek);
+  /* All cards goes in front when there's more than one account to add up; otherwise the last card does */
+  const all=bankCards().length>1,peeks=all?I:I.slice(0,-1),body=peeks.map(x=>one(x,true)).join("")+(all?glassAll(true):one(I[I.length-1],false));
+  return `<section><div class="bchead"><h2>Your cards</h2><span class="small muted">${mLong(S.month)}</span></div><div class="bcstack">${body}</div>${peeks.length>1&&!cardTipSeen()?`<p class="small muted bctip">Hold a card, then drag to rearrange. <button class="linkbtn" data-act="cardtipx" style="font-size:inherit">Got it</button></p>`:""}</section>`}
 function cardTipSeen(){try{return !!localStorage.getItem("mt.cardtip")}catch(e){return true}}
 /* Hold a card in the stack to lift it, then drag. The others slide out of its way, and it settles into the gap when let go.
    "All cards" isn't part of this and stays in front. */
@@ -3796,6 +3811,45 @@ function vCards(){const L=bankCards(),m=S.month,cur=m===ym(today());
     return `<button class="row tx" data-act="acct" data-a="${esc(a.name)}"><div class="main"><div class="t">${esc(a.name)}${n?` <span class="small muted num">•• ${n}</span>`:""}</div><div class="s num">Income ${money0(x.inc)} · Spent ${money0(x.out)}</div></div><span class="chev">›</span></button>`}).join("")}</div></section>`;
   if(fl.out>0)h+=`<section class="card"><div class="head"><h2>Where it went</h2><span class="small muted">${mLong(m)}</span></div>${spendRing(fl.byCat,fl.out,"Spent")}</section>`;
   return h+cardTxs(fl.txs)}
+
+/* ---------- Afterpay ---------- */
+function vBnpl(){const s=bnplSum(),done=s.all.filter(x=>x.l.n===0);
+  const row=x=>{const b=x.b,l=x.l;return `<button class="row tx" data-act="bnpledit" data-id="${esc(b.id)}"><div class="main"><div class="t">${esc(b.name||"Afterpay purchase")}</div><div class="s num">${l.n?`${money(+b.amount||0)} × ${l.n} left${l.next?` · next ${shortDate(l.next)}`:""}`:"Paid off"}</div></div><span class="amt num">${l.n?money(l.owing):""}</span><span class="chev">›</span></button>`};
+  let h=bnplCard(false,false)+sleevePick(bnplPseudo())+`<p class="bcadd"><button class="btn primary" data-act="bnpladd">Add a purchase</button></p>`;
+  h+=s.on.length?`<section class="card"><div class="head"><h2>On the go</h2><span class="small muted num">${money(s.owing)} left</span></div><div class="rows">${s.on.map(row).join("")}</div></section>`
+    :`<section class="card empty"><h2>Nothing to pay</h2><p class="muted">Add a purchase when you buy something with Afterpay, and each payment will show in Coming up.</p></section>`;
+  if(done.length)h+=`<section class="card"><div class="head"><h2>Paid off</h2></div><div class="rows">${done.map(row).join("")}</div></section>`;
+  return h+`<p class="small muted" style="margin:4px 4px 0">Each payment shows in Coming up and counts in Safe to spend. Log each payment when Afterpay takes it, and don't log the purchase itself, so it isn't counted twice. For a new purchase, the first payment is the one taken at checkout.</p>`}
+let BN=null;
+function openBnpl(id){closeSheets();const b=id&&((S.cfg.bnpl||[]).find(x=>x.id===id));const cats=S.cfg.categories||[];
+  BN=b?Object.assign(JSON.parse(JSON.stringify(b)),{isNew:false,armed:false,err:""}):{id:"b"+Date.now().toString(36),name:"",amount:"",count:4,next:today(),cad:"fortnight",
+    category:((cats.find(c=>c.kind==="Expense"&&/shop|cloth/i.test(c.name))||cats.find(c=>c.kind==="Expense"))||{}).name||"",from:"",skipped:[],isNew:true,armed:false,err:""};
+  drawBnpl();if(!b){const i=$("#bnn");if(i)setTimeout(()=>i.focus({preventScroll:true}),60)}}
+function drawBnpl(){const host=$("#sheetHost");if(!BN){clearSheet();return}const b=BN,o=(v,t,sel)=>`<option value="${esc(v)}"${v===sel?" selected":""}>${esc(t)}</option>`,pad=`padding-left:${16+String(sym()).length*9}px`;
+  host.innerHTML=`<div class="scrim" data-act="closebg"><form id="bnplform" class="sheet${$("#sheetHost .sheet")?"":" enter"}" role="dialog" aria-modal="true" aria-label="${b.isNew?"Add Afterpay purchase":"Afterpay purchase"}" novalidate><div class="grab"></div>
+   <div class="sh"><h2>${b.isNew?"Add a purchase":"Afterpay purchase"}</h2><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>
+   <div class="field"><label for="bnn">What you bought</label><input class="inp" id="bnn" maxlength="60" autocomplete="off" autocapitalize="sentences" placeholder="e.g. Shoes" value="${esc(b.name||"")}"></div>
+   <div class="two"><div class="field"><label for="bna">Each payment</label><div class="money"><span>${esc(sym())}</span><input class="inp" style="${pad}" type="number" inputmode="decimal" step="0.01" id="bna" value="${+b.amount?b.amount:""}"></div></div>
+    <div class="field"><label for="bnc">Payments left</label><input class="inp" type="number" inputmode="numeric" min="1" max="60" step="1" id="bnc" value="${b.count}"></div></div>
+   <div class="two"><div class="field"><label for="bnx">Next payment</label><input class="inp" type="date" id="bnx" value="${esc(b.next||"")}"></div>
+    <div class="field"><label for="bncad">How often</label><select class="inp" id="bncad">${[["fortnight","Fortnightly"],["week","Weekly"],["month","Monthly"]].map(([k,t])=>o(k,t,b.cad||"fortnight")).join("")}</select></div></div>
+   <div class="two"><div class="field"><label for="bncat">Category</label><select class="inp" id="bncat">${(S.cfg.categories||[]).filter(c=>c.kind==="Expense").map(c=>o(c.name,c.name,b.category)).join("")}</select></div>
+    <div class="field"><label for="bnfrom">Paid from</label><select class="inp" id="bnfrom">${o("","Main account",b.from||"")}${accounts().map(a=>o(a.name,a.name,b.from||"")).join("")}</select></div></div>
+   ${b.err?`<p class="err" role="alert" style="margin:0">${esc(b.err)}</p>`:""}
+   <div class="btnrow">${b.isNew?"":`<button type="button" class="btn danger${b.armed?" armed":""}" data-act="bnpldel">${b.armed?"Tap again to delete":"Delete"}</button>`}<button type="submit" class="btn primary" style="flex:1">${b.isNew?"Add purchase":"Save"}</button></div></form></div>`}
+function readBnpl(){if(!BN)return;const v=id=>{const e=$("#"+id);return e?e.value:undefined};
+  const m={name:"bnn",amount:"bna",count:"bnc",next:"bnx",cad:"bncad",category:"bncat",from:"bnfrom"};for(const k in m){const x=v(m[k]);if(x!==undefined)BN[k]=x}}
+/* saves straight away, and into unsaved Settings changes too, so saving those later doesn't undo this */
+async function bnplWrite(fn){const c=JSON.parse(JSON.stringify(S.cfg));c.bnpl=c.bnpl||[];fn(c.bnpl);
+  await S.db.doc("app/config").set(c);if(S.draft){S.draft.bnpl=S.draft.bnpl||[];fn(S.draft.bnpl);if(S.draftDirty)LS.set("mt.sdraft",S.draft)}}
+async function saveBnpl(){if(!BN)return;readBnpl();const b=BN,amt=+b.amount,cnt=Math.round(+b.count);
+  b.err=!(amt>0)?"Enter how much each payment is.":!(cnt>=1&&cnt<=60)?"Payments left must be between 1 and 60.":!/^\d{4}-\d{2}-\d{2}$/.test(b.next||"")?"Pick the date of the next payment.":"";
+  if(b.err){b.armed=false;drawBnpl();return}
+  const item=cleanBnpl({id:b.id,name:b.name,amount:amt,count:cnt,next:b.next,cad:b.cad,category:b.category,from:b.from||"",skipped:b.skipped||[]});
+  try{await bnplWrite(L=>{const v=JSON.parse(JSON.stringify(item)),i=L.findIndex(x=>x.id===item.id);if(i>=0)L[i]=Object.assign(L[i],v);else L.push(v)});if(BN===b)closeSheets();toast(b.isNew?"Purchase added":"Saved")}
+  catch(e){if(BN===b){b.err=dbMsg(e);drawBnpl()}else toast(dbMsg(e))}}
+async function delBnpl(){if(!BN)return;readBnpl();const b=BN;if(!b.armed){b.armed=true;drawBnpl();return}
+  try{await bnplWrite(L=>{const i=L.findIndex(x=>x.id===b.id);if(i>=0)L.splice(i,1)});if(BN===b)closeSheets();toast("Deleted")}catch(e){if(BN===b){b.err=dbMsg(e);b.armed=false;drawBnpl()}}}
 
 /* ---------- account pages ---------- */
 function acctBalAt(name,date){const a=accounts().find(x=>x.name===name);let b=+((a||{}).opening)||0;
@@ -4236,7 +4290,7 @@ function clearSheet(){const host=$("#sheetHost"),el=host.firstElementChild;
     sh.classList.add("cont");sh.style.animationDelay=`-${Math.round(gone)}ms`;const sc=sh.parentElement;if(sc&&sc.classList.contains("scrim"))sc.style.animationDelay=`-${Math.round(gone)}ms`;
     setTimeout(()=>{if(sh.isConnected){sh.classList.remove("cont");sh.style.animationDelay="";if(sc)sc.style.animationDelay=""}},D-gone+40)}).observe($("#sheetHost"),{childList:true,subtree:true});
 })();
-function closeSheets(){AF=false;IM=null;GQ=null;F=null;P=null;V=null;W=null;Y=null;N=false;G=null;E=false;K=null;Q=null;SF=false;MB=null;RS=null;CH=null;AR=null;clearSheet()}
+function closeSheets(){BN=null;AF=false;IM=null;GQ=null;F=null;P=null;V=null;W=null;Y=null;N=false;G=null;E=false;K=null;Q=null;SF=false;MB=null;RS=null;CH=null;AR=null;clearSheet()}
 function enterDemo(){if(S.demo)return;closeSheets();S.real={db:S.db};S.demo=true;S.draft=null;S.draftDirty=false;S.cfg=null;S.tx=[];S.props=[];S.view="home";S.month=ym(today());S.db=memDb(sampleStore());subscribe(S.db);window.scrollTo(0,0)}
 function exitDemo(){if(!S.demo)return;closeSheets();S.demo=false;S.db=S.real.db;S.cfg=null;S.tx=[];S.props=[];S.draft=null;S.draftDirty=false;S.view="home";S.month=ym(today());S.state="loading";subscribe(S.db);try{applyLook(JSON.parse(localStorage.getItem("mt.look")||"null")||S.look)}catch(e){}window.scrollTo(0,0);render()}
 
@@ -4565,18 +4619,6 @@ function vSettings(){
   h+=`</div><button class="btn sm" data-act="sadd" data-k="loans" style="margin-top:6px">Add loan</button>
    <p class="small muted" style="margin:10px 0 0">Repayments you log as Loan repayment, with the lender's name, come off the balance automatically.</p></section>`;
   }
-  mark("bnpl");
-  if(d.features.bnpl){
-  h+=`<section class="card"><div class="head"><h2>Afterpay</h2></div><div class="elist">`;
-  d.bnpl.forEach((b,i)=>{const lf=S.cfg&&(S.cfg.bnpl||[]).some(x=>x.id===b.id)?bnplLeft(b):null;
-    h+=`<div class="erow"><div class="erow-head"><input class="inp" type="text" id="bn${i}" data-s="bnpl.${i}.name" value="${esc(b.name||"")}" aria-label="What you bought" placeholder="What you bought, e.g. Shoes">${XBTN("bnpl",i,true)}</div>
-     <div class="two">${FL("Each payment","ba"+i,MONEY("ba"+i,`bnpl.${i}.amount`,b.amount))}${FL("Payments left","bc"+i,`<input class="inp" type="number" inputmode="numeric" min="1" max="60" step="1" id="bc${i}" data-s="bnpl.${i}.count" value="${b.count}">`)}</div>
-     <div class="two">${FL("Next payment","bx"+i,`<input class="inp" type="date" id="bx${i}" data-s="bnpl.${i}.next" value="${b.next||""}">`)}${FL("How often","bcad"+i,SEL("bcad"+i,`bnpl.${i}.cad`,[["fortnight","Fortnightly"],["week","Weekly"],["month","Monthly"]].map(([k,v])=>`<option value="${k}"${(b.cad||"fortnight")===k?" selected":""}>${v}</option>`).join("")))}</div>
-     <div class="two">${FL("Category","bcat"+i,SEL("bcat"+i,`bnpl.${i}.category`,catOpts(b.category,"Expense")))}${FL("Paid from","bfrom"+i,SEL("bfrom"+i,`bnpl.${i}.from`,`<option value="">Main account</option>`+acctOpts(b.from)))}</div>
-     ${lf?`<p class="small muted" style="margin:6px 0 0">${lf.n?`${lf.n} payment${lf.n===1?"":"s"} to go · ${money(lf.owing)} left${lf.next?" · next "+shortDate(lf.next):""}`:"Paid off."}</p>`:""}</div>`});
-  h+=`</div><button class="btn sm" data-act="sadd" data-k="bnpl" style="margin-top:6px">Add Afterpay purchase</button>
-   <p class="small muted" style="margin:10px 0 0">Each payment shows in Coming up and counts in Safe to spend. Log each payment when Afterpay takes it, and don't log the purchase itself, so it isn't counted twice. For a new purchase, the first payment is the one taken at checkout.</p></section>`;
-  }
   mark("_save");
   h+=`<div class="btnrow"><button class="btn primary" data-act="ssave" style="flex:1">Save settings</button><button class="btn" data-act="sreset">Discard changes</button></div>
   <p class="err" id="serr" hidden></p>`;
@@ -4589,7 +4631,7 @@ function vSettings(){
       ["bills","Regular bills and pay",`${d.recurring.length} item${pl(d.recurring.length)}`,"cal"],
       ...(d.features.goals?[["goals","Goals",gN?`${gN} goal${pl(gN)}`:"None yet","goal"]]:[]),
       ...(d.features.loans?[["loans","Loans",lN?`${lN} loan${pl(lN)}`:"None yet","loan"]]:[]),
-      ...(d.features.bnpl?[["bnpl","Afterpay",(()=>{const on=S.cfg?(S.cfg.bnpl||[]).map(b=>bnplLeft(b)).filter(x=>x.n):[];return on.length?`${on.length} on the go · ${money0(on.reduce((s2,x)=>s2+x.owing,0))} left`:"None yet"})(),"cal"]]:[])]],
+      ]],
     ["The app",[["you","Profile and look",[d.profile.name,(PALETTES.find(x=>x[0]===d.appearance.palette)||[,""])[1]].filter(Boolean).join(" · ")||"Name, currency, theme","user"],
       ["reminders","Reminders",[d.nudges.daily?"Daily check-in on Home":"",d.nudges.budget?`Budget warnings at ${d.nudges.threshold}%`:""].filter(Boolean).join(" · ")||"Off","bell"],
       ["track","What to track",`${fOn} of ${FEATS.length} turned on`,"tog"],
@@ -5373,8 +5415,8 @@ function cardMove(pick,change,land){
   const end=()=>{clear();if(S._vt===me){S._vt=null;root.classList.remove("bcmove")}};vt.finished.then(end,end)}
 function cardOpen(el,change){cardMove(()=>el,change,()=>document.querySelector("#app .bcard"))}
 function doBack(){const pv=S.hist[S.hist.length-1],tap=Date.now()-(S._tapBack||0)<600;S._tapBack=0;
-  if(pv&&tap&&pv.view==="home"&&(S.view==="acct"||S.view==="cards")&&document.querySelector("#app .bcard")){const all=S.view==="cards",nm=S.acct;
-    cardMove(()=>document.querySelector("#app .bcard"),stepBack,()=>{window.scrollTo(0,pv.y||0);return [...document.querySelectorAll("#app .bcstack .bcard")].find(x=>all?x.dataset.act==="allcards":x.dataset.act==="acct"&&x.dataset.a===nm)});return true}
+  if(pv&&tap&&pv.view==="home"&&(S.view==="acct"||S.view==="cards"||S.view==="bnpl")&&document.querySelector("#app .bcard")){const all=S.view==="cards",bn=S.view==="bnpl",nm=S.acct;
+    cardMove(()=>document.querySelector("#app .bcard"),stepBack,()=>{window.scrollTo(0,pv.y||0);return [...document.querySelectorAll("#app .bcstack .bcard")].find(x=>all?x.dataset.act==="allcards":bn?x.dataset.act==="bnplopen":x.dataset.act==="acct"&&x.dataset.a===nm)});return true}
   return stepBack()}
 function stepBack(){const pv=S.hist.pop();if(!pv)return false;S._back=true;S.acct=pv.acct;S.itab=pv.itab;S.month=pv.month;S.sset=pv.sset||null;go(pv.view,{back:true,keepScroll:true});
   requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,pv.y||0)));return true}
@@ -5425,7 +5467,7 @@ document.addEventListener("click",async e=>{
     case "catall":if(F){readForm();F.allCats=true;drawSheet()}break;
     case "catnew":if(F){readForm();F.newCat="";F.err="";drawSheet();focusNewCat()}break;
     case "catnewx":if(F){F.newCat=null;F.err="";drawSheet()}break;
-    case "close":case "closebg":stashSheets();AF=false;IM=null;GQ=null;F=null;P=null;V=null;W=null;Y=null;N=false;G=null;E=false;K=null;Q=null;SF=false;MB=null;RS=null;clearSheet();break;
+    case "close":case "closebg":stashSheets();BN=null;AF=false;IM=null;GQ=null;F=null;P=null;V=null;W=null;Y=null;N=false;G=null;E=false;K=null;Q=null;SF=false;MB=null;RS=null;clearSheet();break;
     case "quick":{readForm();const x=usualList(F.type).find(x=>x.desc===a.dataset.d);if(x){useUsual(x,true);drawSheet();if(!F.amount){const i=$("#famt");if(i)i.focus({preventScroll:true})}}break}
     case "dtoday":readForm();F.date=today();drawSheet();break;
     case "dyest":readForm();F.date=addDays(today(),-1);drawSheet();break;
@@ -5480,7 +5522,6 @@ document.addEventListener("click",async e=>{
       if(k==="categories")d.categories.push({name:"",kind:a.dataset.kind||"Expense",essential:false,budget:0,role:""});
       if(k==="recurring")d.recurring.push({id:"r"+Date.now().toString(36),desc:"New bill",type:"Expense",category:(d.categories.find(c=>c.kind==="Expense")||{}).name||"",account:(d.accounts[0]||{}).name||"",amount:0,cadence:"month",anchor:today(),skipped:[],remind:{on:false,before:1,time:"09:00"}});
       if(k==="goals")d.goals.push({id:"g"+Date.now().toString(36),name:"",target:0,date:"",account:"",saved:0});
-      if(k==="bnpl")d.bnpl.push({id:"b"+Date.now().toString(36),name:"",amount:0,count:4,next:today(),cad:"fortnight",category:((d.categories.find(c=>c.kind==="Expense"&&/shop|cloth/i.test(c.name))||d.categories.find(c=>c.kind==="Expense"))||{}).name||"",from:"",skipped:[]});
       if(k==="loans")d.loans.push({id:"l"+Date.now().toString(36),name:"",balance:0,rate:0,perMonth:0,cad:"month",due:"",from:"",start:today(),notes:""});
       render();break}
     case "sdel":S.draft[a.dataset.k].splice(+a.dataset.i,1);markDraft();render();break;
@@ -5494,7 +5535,7 @@ document.addEventListener("click",async e=>{
       const bad=names.some(n=>!n)||!uq(names)?"Each account needs a unique name.":cn.some(n=>!n)||!uq(cn)?"Each category needs a unique name.":badX?`“${badX.desc}” needs a different account to move the money into.`:"";
       if(bad){er.textContent=bad;er.hidden=false;return}
       d.accounts.forEach(x=>{x.name=x.name.trim();x.last4=cleanLast4(x.last4);if(!x.last4||!isBankCard(x))delete x.last4;x.opening=r2(x.opening);if(x.kind==="credit"){x.limit=r2(x.limit);x.dueDay=Math.max(0,Math.min(31,Math.round(+x.dueDay||0)));x.rate=+x.rate||0}x.fee=r2(x.fee);if(!+x.fee)delete x.feeDate;if(x.intOn){x.intRate=+x.intRate||0;x.intCad=x.intCad||"month"}});d.categories.forEach(x=>{x.name=x.name.trim();x.budget=r2(x.budget)});
-      d.bnpl=d.bnpl||[];d.bnpl.forEach(x=>{x.amount=r2(+x.amount||0);x.count=Math.max(0,Math.min(60,Math.round(+x.count||0)));x.id=x.id||"b"+Math.random().toString(36).slice(2,8);x.cad=x.cad||"fortnight";x.skipped=x.skipped||[]});
+      d.bnpl=d.bnpl||[];d.bnpl.forEach(cleanBnpl);
       d.recurring.forEach(x=>x.amount=r2(x.amount));d.loans.forEach(x=>{x.balance=r2(x.balance);x.rate=+x.rate||0;x.perMonth=r2(x.perMonth);x.id=x.id||"l"+Math.random().toString(36).slice(2,8);x.start=x.start||today()});
       /* a renamed account or category carries its bills, goals and loans with it */
       const aRen={},cRen={};d.accounts.forEach(x=>{if(x._orig&&x._orig!==x.name)aRen[x._orig]=x.name});d.categories.forEach(x=>{if(x._orig&&x._orig!==x.name)cRen[x._orig]=x.name});
@@ -5544,12 +5585,16 @@ document.addEventListener("click",async e=>{
     case "nw":openNW();break;
     case "acct":{const f=()=>{S.acct=a.dataset.a;S.cardf="all";go("acct")};a.closest(".bcstack")?cardOpen(a,f):f();break}
     case "allcards":cardOpen(a,()=>{S.cardf="all";go("cards")});break;
+    case "bnplopen":a.closest(".bcstack")?cardOpen(a,()=>go("bnpl")):go("bnpl");break;
+    case "bnpladd":openBnpl(null);break;
+    case "bnpledit":openBnpl(a.dataset.id);break;
+    case "bnpldel":once("bnpldel",delBnpl);break;
     case "cardf":S.cardf=a.dataset.v;render();break;
     case "ef":openEF();break;
     case "efm":{const c=JSON.parse(JSON.stringify(S.cfg));c.emergencyMonths=Math.max(1,Math.min(12,(+c.emergencyMonths||3)+(+a.dataset.d)));try{await S.db.doc("app/config").set(c);if(S.draft){S.draft.emergencyMonths=c.emergencyMonths;if(S.draftDirty)markDraft()}}catch(err){toast(dbMsg(err))}setTimeout(drawEF,30);break}
     case "cardpay":{const ac=accounts().find(x=>x.name===a.dataset.a);if(!ac)break;openTx({type:"Transfer",account:payFrom(ac),to:ac.name,amount:String(r2(cardOwed(ac))),desc:"Pay "+ac.name,touched:{type:1,account:1,to:1}});break}
     case "acctadd":openTx({type:"Expense",account:a.dataset.a,touched:{account:1}});break;
-    case "sleeve":{const k=a.dataset.v,nm=a.dataset.a,acc=accounts().find(x=>x.name===nm);if(!acc||a.getAttribute("aria-pressed")==="true")break;
+    case "sleeve":{const k=a.dataset.v,nm=a.dataset.a,acc=nm===BNPL_KEY?bnplPseudo():accounts().find(x=>x.name===nm);if(!acc||a.getAttribute("aria-pressed")==="true")break;
       /* the card changes colour where it is, then the choice is saved */
       const [t1,t2]=cardTints(Object.assign({},acc,{sleeve:k})),card=document.querySelector("#app .bcard");if(card){card.style.setProperty("--tint",t1);if(t2)card.style.setProperty("--tint2",t2);else card.style.removeProperty("--tint2")}
       a.parentNode.querySelectorAll(".bcslv").forEach(b=>b.setAttribute("aria-pressed",String(b===a)));const lb=document.querySelector("#app .bcslvlab b");if(lb)lb.textContent=a.getAttribute("aria-label");
@@ -5686,7 +5731,7 @@ document.addEventListener("change",e=>{if(G&&e.target.closest&&e.target.closest(
 /* card digits are cut to the last 4 as they're typed or pasted; saved here too, because changing the box from code can stop its change event */
 document.addEventListener("input",e=>{const el=e.target,k=el.dataset&&el.dataset.s;if(!k||!S.draft||!/^accounts\.\d+\.last4$/.test(k))return;const v=cleanLast4(el.value);if(el.value!==v)el.value=v;setPath(S.draft,k,v);markDraft()});
 document.addEventListener("input",e=>{if(V&&e.target.closest&&e.target.closest("#valform")){readVal();const t=$("#vtot");if(t)t.textContent=money(valTotal())}});
-document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="txform"){if(F){const a=document.activeElement;if(a&&a.id==="fnewcat")once("cat",addCatFromSheet);else submitTx(false)}}if(e.target.id==="catrenform")once("catren",saveCatRename);if(e.target.id==="acctrenform")once("acctren",saveAcctRen);if(e.target.id==="propform")once("prop",saveProp);if(e.target.id==="tripform")once("trip",tripSave);if(e.target.id==="wkform")once("wk",wkSave);if(e.target.id==="pauseform")once("pause",savePause);if(e.target.id==="valform")once("val",saveVal);if(e.target.id==="goalform")once("goal",()=>saveGoal(false));if(e.target.id==="gqform")saveGoalQuick();if(e.target.id==="mbform")saveMatch();if(e.target.id==="storyform"){if(Y&&Y.step<3)storyNext();else if(Y)applyStory()}if(e.target.id==="setupform"){if(W&&W.step<6)setupNext();else saveSetup()}});
+document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="txform"){if(F){const a=document.activeElement;if(a&&a.id==="fnewcat")once("cat",addCatFromSheet);else submitTx(false)}}if(e.target.id==="catrenform")once("catren",saveCatRename);if(e.target.id==="acctrenform")once("acctren",saveAcctRen);if(e.target.id==="bnplform")once("bnpl",saveBnpl);if(e.target.id==="propform")once("prop",saveProp);if(e.target.id==="tripform")once("trip",tripSave);if(e.target.id==="wkform")once("wk",wkSave);if(e.target.id==="pauseform")once("pause",savePause);if(e.target.id==="valform")once("val",saveVal);if(e.target.id==="goalform")once("goal",()=>saveGoal(false));if(e.target.id==="gqform")saveGoalQuick();if(e.target.id==="mbform")saveMatch();if(e.target.id==="storyform"){if(Y&&Y.step<3)storyNext();else if(Y)applyStory()}if(e.target.id==="setupform"){if(W&&W.step<6)setupNext();else saveSetup()}});
 document.addEventListener("change",e=>{
   const el=e.target;
   if(el.id==="plog"&&P){readProp();drawProp()}
@@ -5721,7 +5766,7 @@ document.addEventListener("input",e=>{if(Y&&e.target.id==="ytext"){Y.text=e.targ
   if(e.target.id==="actq"){S.actQ=e.target.value;S.actLim=0;clearTimeout(window.__aq);window.__aq=setTimeout(()=>{const p=e.target.selectionStart;render();requestAnimationFrame(()=>{const i=$("#actq");if(i){i.focus();try{i.setSelectionRange(p,p)}catch(x){}}})},250)}});
 /* rows that act as buttons answer Enter and Space too */
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches('#app [role="button"][data-act]')){e.preventDefault();e.target.click()}});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#introOv")){closeIntro();e.stopPropagation()}},true);
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(F||P||V||W||Y||N||G||E||K||Q||SF||IM||GQ||MB||RS||AR)){stashSheets();AR=null;IM=null;GQ=null;N=false;G=null;E=false;K=null;Q=null;SF=false;MB=null;RS=null;F=null;P=null;V=null;W=null;Y=null;clearSheet()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(F||P||V||W||Y||N||G||E||K||Q||SF||IM||GQ||MB||RS||AR||BN)){stashSheets();AR=null;BN=null;IM=null;GQ=null;N=false;G=null;E=false;K=null;Q=null;SF=false;MB=null;RS=null;F=null;P=null;V=null;W=null;Y=null;clearSheet()}});
 S.det=new Set();document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.det){d.open?S.det.add(d.dataset.det):S.det.delete(d.dataset.det)}},true);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")stashSheets()});
 /* coming back after a while: start on Home again, with its numbers counting up, unless something is half-entered */
@@ -5753,7 +5798,7 @@ $("#mnext").addEventListener("click",()=>{S.month=shiftMonth(S.month,1);S._mdir=
     st.dy=Math.max(0,y-st.y0);st.sh.style.transform=`translateY(${st.dy}px)`;const k=Math.max(0,1-st.dy/(st.sh.offsetHeight||600));st.sc.style.background=`rgba(0,0,0,${(.45*k).toFixed(3)})`};
   const end=()=>{if(!st)return;const s0=st;st=null;if(!s0.on)return;const sh=s0.sh;sh.classList.remove("dragging");
     if(s0.dy>Math.min(120,sh.offsetHeight*.28)||(s0.v>.35&&s0.dy>36)){sh.style.transition="transform .24s cubic-bezier(.32,.72,0,1)";sh.style.transform="translateY(105%)";s0.sc.style.transition="background .22s cubic-bezier(.23,1,.32,1)";s0.sc.style.background="rgba(0,0,0,0)";
-      setTimeout(()=>{if(sh.isConnected){stashSheets();const h2=$("#sheetHost");IM=null;GQ=null;F=null;P=null;V=null;W=null;Y=null;N=false;G=null;E=false;K=null;Q=null;SF=false;MB=null;RS=null;h2.innerHTML=""}},210)}
+      setTimeout(()=>{if(sh.isConnected){stashSheets();const h2=$("#sheetHost");BN=null;IM=null;GQ=null;F=null;P=null;V=null;W=null;Y=null;N=false;G=null;E=false;K=null;Q=null;SF=false;MB=null;RS=null;h2.innerHTML=""}},210)}
     else{sh.style.transition="transform .3s cubic-bezier(.2,1.3,.4,1)";sh.style.transform="";s0.sc.style.transition="background .3s";s0.sc.style.background="";setTimeout(()=>{sh.style.transition="";s0.sc.style.transition=""},320)}};
   host.addEventListener("touchstart",e=>{if(e.touches.length===1)start(e.touches[0].clientX,e.touches[0].clientY,e.target)},{passive:true});
   host.addEventListener("touchmove",e=>{if(st&&e.touches.length===1)move(e.touches[0].clientX,e.touches[0].clientY,e)},{passive:false});
