@@ -121,10 +121,11 @@ test("equal payments don't keep a list, and an old purchase without one still wo
 });
 
 test("paying off early: the rest of the plan is skipped, so nothing's left and nothing's due", () => {
-  const b = { ...phone, skipped: [], paidOff: { date: today, amount: 240 } };
+  const b = { ...phone, skipped: [] };
   setup([b]);
-  b.skipped = get("bnplLeft")(b).dates;
+  b.paidOff = { date: today, amount: 240, dates: get("bnplLeft")(b).dates };
   const l = get("bnplLeft")(b);
+  assert.equal(get("bnplLeft")(b, addDays(today, -1)).owing, 240, "before the day it was paid off, it was still owed");
   assert.deepEqual([l.n, l.owing], [0, 0]);
   assert.equal(get("upcomingIn")(today, addDays(today, 90)).filter((u) => u.r.bnplId === "b3").length, 0);
   assert.match(get("vBnpl")(), /Paid off early/);
@@ -135,7 +136,7 @@ test("the limit: what's owed counts against it, and the rest is left to spend", 
   S.cfg.bnplLimit = 1000;
   const s = get("bnplSum")();
   assert.deepEqual([s.limit, s.owing, s.avail], [1000, 315, 685]);
-  assert.match(get("bnplCard")(false, false), /\$685<\/b> available/);
+  assert.match(get("bnplCard")(false, false), /\$685\.00<\/b> available/);
   assert.match(get("vBnpl")(), /Left to spend/);
   S.cfg.bnplLimit = 200;
   assert.equal(get("bnplSum")().avail, -115);
@@ -143,4 +144,21 @@ test("the limit: what's owed counts against it, and the rest is left to spend", 
   delete S.cfg.bnplLimit;
   assert.equal(get("bnplSum")().limit, 0);
   assert.match(get("vBnpl")(), /Add your Afterpay limit/);
+});
+
+test("changing the total on a part-paid purchase only re-splits the payments still to make", () => {
+  const lamp = { id: "b7", name: "Lamp", amount: 25, count: 4, next: today, cad: "fortnight", category: "Shopping", skipped: [] };
+  setup([lamp], [{ id: "t1", date: today, type: "Expense", account: "Everyday", category: "Shopping", amount: 25, rec: "bnpl:b7@" + today }]);
+  get("openBnpl")("b7");
+  const BN = () => get("BN");
+  assert.deepEqual(plain(get("bnplPaidIdx")()).length, undefined);
+  assert.ok(get("bnplPaidIdx")().has(0));
+  BN().total = "100.05";
+  const a = get("bnplResplit")();
+  assert.equal(a[0], 25, "the paid one keeps its amount");
+  assert.deepEqual(plain(a.slice(1)), [25.03, 25.01, 25.01]);
+  assert.equal(a.reduce((x, y) => x + y, 0).toFixed(2), "100.05");
+  BN().count = 3; BN().total = "60";
+  assert.deepEqual(plain(get("bnplResplit")()), [25, 17.5, 17.5]);
+  get("closeSheets")();
 });

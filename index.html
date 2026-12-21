@@ -1590,7 +1590,7 @@ function upcomingIn(from,to){
     const r={id:"loan:"+l.id,desc:(l.name||"Loan")+" repayment",type:"Expense",category:roleCat("loan")||"Loan repayment",account:l.from||payFrom({}),amount:+l.perMonth,cadence:l.cad||"month",anchor:l.due,skipped:l.skipped||[],loanId:l.id};
     for(const d of occurrences(r,(from>st0?from:st0),to)){const key=r.id+"@"+d;if(logged.has(key)||r.skipped.includes(d))continue;list.push({r,d,key,overdue:d<t,today:d===t})}}
   if(feat("bnpl"))for(const b of S.cfg.bnpl||[]){const r=bnplItem(b);if(!r)continue;
-    bnplDates(b).forEach((d,i)=>{if(d<from||d>to)return;const key=r.id+"@"+d;if(logged.has(key)||r.skipped.includes(d))return;list.push({r:b.amts?Object.assign({},r,{amount:bnplAmt(b,i)}):r,d,key,overdue:d<t,today:d===t})})}
+    const po=(b.paidOff&&b.paidOff.dates)||[];bnplDates(b).forEach((d,i)=>{if(d<from||d>to)return;const key=r.id+"@"+d;if(logged.has(key)||r.skipped.includes(d)||po.includes(d))return;list.push({r:b.amts?Object.assign({},r,{amount:bnplAmt(b,i)}):r,d,key,overdue:d<t,today:d===t})})}
   const ord=x=>x.r.pay?0:x.r.type==="Transfer"?1:2;
   return list.sort((a,b)=>a.d.localeCompare(b.d)||ord(a)-ord(b));
 }
@@ -1613,7 +1613,8 @@ function bnplSum(){const all=((S.cfg&&S.cfg.bnpl)||[]).map(b=>({b,l:bnplLeft(b)}
   const owing=r2(on.reduce((t,x)=>t+x.l.owing,0)),limit=r2(+((S.cfg&&S.cfg.bnplLimit)||0));
   return {all,on,owing,limit:limit>0?limit:0,avail:limit>0?r2(limit-owing):0,next,nextAmt:r2(on.filter(x=>x.l.next===next).reduce((t,x)=>t+x.l.nextAmt,0))}}
 function bnplLeft(b,upTo){const t0=upTo||today(),paid=new Set(S.tx.filter(x=>x.rec&&x.date<=t0).map(x=>x.rec)),sk=b.skipped||[];
-  const left=bnplDates(b).map((d,i)=>({d,a:bnplAmt(b,i)})).filter(x=>!paid.has("bnpl:"+b.id+"@"+x.d)&&!sk.includes(x.d)),nx=left.find(x=>x.d>=today())||left[0]||null;
+  const po=b.paidOff&&t0>=b.paidOff.date?b.paidOff.dates||[]:[];
+  const left=bnplDates(b).map((d,i)=>({d,a:bnplAmt(b,i)})).filter(x=>!paid.has("bnpl:"+b.id+"@"+x.d)&&!sk.includes(x.d)&&!po.includes(x.d)),nx=left.find(x=>x.d>=today())||left[0]||null;
   return {n:left.length,owing:r2(left.reduce((t,x)=>t+x.a,0)),next:nx?nx.d:null,nextAmt:nx?nx.a:0,dates:left.map(x=>x.d),same:left.every(x=>x.a===(left[0]||{}).a)}}
 function dueByKey(k){const d=k.slice(k.lastIndexOf("@")+1);return upcoming().find(x=>x.key===k)||(/^\d{4}-\d{2}-\d{2}$/.test(d)?upcomingIn(addDays(d,-MOVE_CAP),addDays(d,MOVE_CAP)).find(x=>x.key===k):null)}
 function trackStart(){return S.tx.reduce((m,t)=>t.date<m?t.date:m,today())}
@@ -3765,7 +3766,7 @@ function glassAll(tap){const L=bankCards();
 /* Afterpay sits in the stack like a card, but it isn't an account: it has no balance and isn't in All cards */
 const BNPL_KEY="__afterpay";
 const bnplPseudo=()=>({name:BNPL_KEY,kind:"bnpl",sleeve:S.cfg&&S.cfg.bnplSleeve});
-function bnplCard(tap,peek){const s=bnplSum(),n=s.on.length,[t1,t2]=cardTints(bnplPseudo()),nx=s.next?`${money(s.nextAmt)} on ${shortDate(s.next)}`:"",lim=s.limit?`<span><b>${money0(Math.abs(s.avail))}</b> ${s.avail<0?"over limit":"available"}</span>`:"";
+function bnplCard(tap,peek){const s=bnplSum(),n=s.on.length,[t1,t2]=cardTints(bnplPseudo()),nx=s.next?`${money(s.nextAmt)} on ${shortDate(s.next)}`:"",lim=s.limit?`<span><b>${money(Math.abs(s.avail))}</b> ${s.avail<0?"over limit":"available"}</span>`:"";
   return glassHtml({peek,plain:true,tint:t1,tint2:t2,bank:"Afterpay",issuer:"",kind:"Pay later",num:"",say:"Afterpay",label:"Still to pay",amt:s.owing,
     sub:n?`Next ${nx}`:"Nothing to pay",foot:n?`<span>Next <b>${nx}</b></span>${lim||`<span>${n} on the go</span>`}`:`<span>Nothing on the go</span>${lim}`,
     aria:`Afterpay. Still to pay ${money(s.owing)}. ${n} purchase${n===1?"":"s"} on the go${nx?", next "+nx:""}${s.limit?`. ${money(Math.abs(s.avail))} ${s.avail<0?"over":"left of"} your ${money(s.limit)} limit`:""}`,act:tap?`data-act="bnplopen" data-a="${BNPL_KEY}"`:""})}
@@ -3854,7 +3855,7 @@ function drawBnpl(){const host=$("#sheetHost");if(!BN){clearSheet();return}const
    <div class="sh"><h2>${b.isNew?"Add a purchase":"Afterpay purchase"}</h2><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>
    <div class="field"><label for="bnn">What you bought</label><input class="inp" id="bnn" maxlength="60" autocomplete="off" autocapitalize="sentences" placeholder="e.g. Shoes" value="${esc(b.name||"")}"></div>
    <div class="two"><div class="field"><label for="bnt">${b.isNew?"Total to pay":"Total of these payments"}</label><div class="money"><span>${esc(sym())}</span><input class="inp" style="${pad}" type="number" inputmode="decimal" step="0.01" id="bnt" value="${esc(b.total||"")}"></div></div>
-    <div class="field"><label for="bnc">Payments left</label><input class="inp" type="number" inputmode="numeric" min="1" max="60" step="1" id="bnc" value="${b.count}"></div></div>
+    <div class="field"><label for="bnc">${b.isNew?"Payments left":"Number of payments"}</label><input class="inp" type="number" inputmode="numeric" min="1" max="60" step="1" id="bnc" value="${b.count}"></div></div>
    <div class="two"><div class="field"><label for="bnx">Next payment</label><input class="inp" type="date" id="bnx" value="${esc(b.next||"")}"></div>
     <div class="field"><label for="bncad">How often</label><select class="inp" id="bncad">${[["fortnight","Fortnightly"],["week","Weekly"],["month","Monthly"]].map(([k,t])=>o(k,t,b.cad||"fortnight")).join("")}</select></div></div>
    <div class="two"><div class="field"><label for="bncat">Category</label><select class="inp" id="bncat">${(S.cfg.categories||[]).filter(c=>c.kind==="Expense").map(c=>o(c.name,c.name,b.category)).join("")}</select></div>
@@ -3867,11 +3868,18 @@ function drawBnpl(){const host=$("#sheetHost");if(!BN){clearSheet();return}const
 function bnplRows(){const b=BN;if(!b)return"";const n=Math.round(+b.count||0),dates=bnplDates({count:n,next:b.next,cad:b.cad}),paid=new Set(S.tx.filter(x=>x.rec).map(x=>x.rec));
   if(!dates.length||!b.amts.length)return `<p class="small muted" style="margin:0">Enter the total and how many payments, and they'll show here.</p>`;
   return dates.map((d,i)=>{const p=!b.isNew&&paid.has("bnpl:"+b.id+"@"+d);return `<div class="bnp"><label for="bnp${i}" class="num">${shortDate(d)}${p?" · paid":""}</label><div class="money"><span>${esc(sym())}</span><input class="inp" style="padding-left:${16+String(sym()).length*9}px" type="number" inputmode="decimal" step="0.01" id="bnp${i}" data-i="${i}" value="${esc(b.amts[i]??"")}"${p?" disabled":""}></div></div>`}).join("")}
+/* which of the form's payments are already logged; their amounts never change here */
+function bnplPaidIdx(){const b=BN;if(!b||b.isNew)return new Set();const paid=new Set(S.tx.filter(x=>x.rec).map(x=>x.rec));
+  return new Set(bnplDates({count:Math.round(+b.count||0),next:b.next,cad:b.cad}).map((d,i)=>paid.has("bnpl:"+b.id+"@"+d)?i:-1).filter(i=>i>=0))}
+/* the total split across the payments still to make, with any odd cents on the first of those */
+function bnplResplit(){const b=BN,n=Math.round(+b.count||0),pd=bnplPaidIdx(),old=b.amts.map(v=>parseAmt(v)||0);if(!(n>0&&n<=60))return [];
+  const paidSum=[...pd].filter(i=>i<n).reduce((t,i)=>t+(old[i]||0),0),open=[...Array(n).keys()].filter(i=>!pd.has(i)),rest=splitTotal(r2((parseAmt(b.total)||0)-paidSum),open.length);
+  if(open.length&&rest.length!==open.length)return [];const out=Array.from({length:n},(_,i)=>pd.has(i)?old[i]||0:0);open.forEach((i,k)=>{out[i]=rest[k]});return out}
 function bnplPayoffHtml(){const b=BN;if(!b||b.isNew)return"";const b0=(S.cfg.bnpl||[]).find(x=>x.id===b.id),l=b0&&bnplLeft(b0);if(!l||!l.n)return"";
   return `<button type="button" class="btn block${b.payArmed?" primary":""}" data-act="bnplpayoff">${b.payArmed?`Tap again to pay ${money(l.owing)} now`:`Pay off now · ${money(l.owing)}`}</button>`}
 /* typing the total or the number of payments splits it again; changing one payment changes the total */
 document.addEventListener("input",e=>{if(!BN||!e.target.closest||!e.target.closest("#bnplform"))return;const id=e.target.id,box=$("#bnps");
-  if(id==="bnt"||id==="bnc"){BN.total=$("#bnt").value;BN.count=$("#bnc").value;BN.amts=splitTotal(parseAmt(BN.total),BN.count).map(String);if(box)box.innerHTML=bnplRows()}
+  if(id==="bnt"||id==="bnc"){BN.total=$("#bnt").value;BN.count=$("#bnc").value;BN.amts=bnplResplit().map(String);if(box)box.innerHTML=bnplRows()}
   else if(e.target.dataset.i!=null){BN.amts[+e.target.dataset.i]=e.target.value;const t=$("#bnt");if(t){BN.total=String(r2(BN.amts.reduce((s2,v)=>s2+(parseAmt(v)||0),0)));t.value=BN.total}}});
 document.addEventListener("change",e=>{if(!BN||!e.target.closest||!e.target.closest("#bnplform"))return;if(e.target.id==="bnx"||e.target.id==="bncad"){BN.next=$("#bnx").value;BN.cad=$("#bncad").value;const box=$("#bnps");if(box)box.innerHTML=bnplRows()}});
 function readBnpl(){if(!BN)return;const v=id=>{const e=$("#"+id);return e?e.value:undefined};
@@ -3880,7 +3888,7 @@ function readBnpl(){if(!BN)return;const v=id=>{const e=$("#"+id);return e?e.valu
 /* saves straight away, and into unsaved Settings changes too, so saving those later doesn't undo this */
 async function bnplWrite(fn){const c=JSON.parse(JSON.stringify(S.cfg));c.bnpl=c.bnpl||[];fn(c.bnpl);
   await S.db.doc("app/config").set(c);if(S.draft){S.draft.bnpl=S.draft.bnpl||[];fn(S.draft.bnpl);if(S.draftDirty)LS.set("mt.sdraft",S.draft)}}
-async function saveBnpl(){if(!BN)return;readBnpl();const b=BN,cnt=Math.round(+b.count);let am=b.amts.map(v=>parseAmt(v));if(am.length!==cnt)am=splitTotal(parseAmt(b.total),cnt);
+async function saveBnpl(){if(!BN)return;readBnpl();const b=BN,cnt=Math.round(+b.count);let am=b.amts.map(v=>parseAmt(v));if(am.length!==cnt)am=bnplResplit();
   b.err=!(parseAmt(b.total)>0)?"Enter the total you still have to pay.":am.length!==cnt||am.some(v=>!(v>0))?"Each payment needs an amount above zero.":!(cnt>=1&&cnt<=60)?"Payments left must be between 1 and 60.":!/^\d{4}-\d{2}-\d{2}$/.test(b.next||"")?"Pick the date of the next payment.":"";
   if(b.err){b.armed=false;drawBnpl();return}
   const item=cleanBnpl({id:b.id,name:b.name,amount:am[am.length-1],amts:am,count:cnt,next:b.next,cad:b.cad,category:b.category,from:b.from||"",skipped:b.skipped||[]});
@@ -3891,10 +3899,10 @@ async function payoffBnpl(){if(!BN)return;readBnpl();const b=BN,b0=(S.cfg.bnpl||
   if(!b.payArmed){b.payArmed=true;b.armed=false;drawBnpl();return}
   const it=bnplItem(b0),rest=l.dates,amt=l.owing,tx={date:today(),account:it.account,type:"Expense",category:b0.category||"",desc:`${it.desc} · paid off`,amount:amt,to:"",person:"",created:Date.now()};
   let ref=null;
-  try{ref=await S.db.collection("tx").add(tx);await bnplWrite(L=>{const x=L.find(y=>y.id===b0.id);if(x){x.skipped=[...new Set([...(x.skipped||[]),...rest])];x.paidOff={date:today(),amount:amt}}})}
+  try{ref=await S.db.collection("tx").add(tx);await bnplWrite(L=>{const x=L.find(y=>y.id===b0.id);if(x)x.paidOff={date:today(),amount:amt,dates:rest}})}
   catch(e){if(ref)await ref.delete().catch(()=>{});if(BN===b){b.err=dbMsg(e);b.payArmed=false;drawBnpl()}else toast(dbMsg(e));return}
   if(BN===b)closeSheets();
-  toastUndo(`Paid off ${money(amt)}`,async()=>{await ref.delete();await bnplWrite(L=>{const x=L.find(y=>y.id===b0.id);if(x){x.skipped=(x.skipped||[]).filter(d=>!rest.includes(d));delete x.paidOff}});return "Payment undone"})}
+  toastUndo(`Paid off ${money(amt)}`,async()=>{await ref.delete();await bnplWrite(L=>{const x=L.find(y=>y.id===b0.id);if(x)delete x.paidOff});return "Payment undone"})}
 async function delBnpl(){if(!BN)return;readBnpl();const b=BN;if(!b.armed){b.armed=true;drawBnpl();return}
   try{await bnplWrite(L=>{const i=L.findIndex(x=>x.id===b.id);if(i>=0)L.splice(i,1)});if(BN===b)closeSheets();toast("Deleted")}catch(e){if(BN===b){b.err=dbMsg(e);b.armed=false;drawBnpl()}}}
 
