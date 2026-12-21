@@ -85,3 +85,62 @@ test("Settings no longer has an Afterpay section", () => {
   assert.doesNotMatch(html, /\["bnpl","Afterpay",\(/);
   assert.match(html, /\["bnpl","Afterpay","Buy now, pay later/, "the on/off switch stays in What to track");
 });
+
+test("a total splits like Afterpay: equal payments, odd cents on the first", () => {
+  const split = get("splitTotal");
+  assert.deepEqual(plain(split(100.03, 4)), [25.03, 25, 25, 25]);
+  assert.deepEqual(plain(split(100, 4)), [25, 25, 25, 25]);
+  assert.deepEqual(plain(split(10, 3)), [3.34, 3.33, 3.33]);
+  assert.equal(split(10, 3).reduce((a, b) => a + b, 0).toFixed(2), "10.00");
+  assert.deepEqual(plain(split(0, 4)), []);
+  assert.deepEqual(plain(split(50, 0)), []);
+});
+
+test("uneven payments: what's left and the next payment use each payment's own amount", () => {
+  const lamp = get("cleanBnpl")({ id: "b9", name: "Lamp", amts: [25.03, 25, 25, 25], count: 4, next: addDays(today, 1), cad: "fortnight", category: "Shopping" });
+  assert.deepEqual(plain(lamp.amts), [25.03, 25, 25, 25]);
+  assert.equal(lamp.amount, 25);
+  setup([lamp]);
+  const l = get("bnplLeft")(lamp);
+  assert.deepEqual([l.owing, l.nextAmt, l.same], [100.03, 25.03, false]);
+  assert.equal(get("bnplSum")().nextAmt, 25.03);
+  const due = get("upcomingIn")(today, addDays(today, 60)).filter((u) => u.r.bnplId === "b9").map((u) => u.r.amount);
+  assert.deepEqual(plain(due), [25.03, 25, 25, 25]);
+  // once the first is logged, the rest are all the same again
+  setup([lamp], [{ id: "t1", date: today, type: "Expense", account: "Everyday", category: "Shopping", amount: 25.03, rec: "bnpl:b9@" + lamp.next }]);
+  const l2 = get("bnplLeft")(lamp);
+  assert.deepEqual([l2.owing, l2.n, l2.same], [75, 3, true]);
+});
+
+test("equal payments don't keep a list, and an old purchase without one still works", () => {
+  const x = get("cleanBnpl")({ amts: [20, 20, 20], count: 3 });
+  assert.equal(x.amts, undefined);
+  assert.equal(x.amount, 20);
+  setup([shoes]);
+  assert.equal(get("bnplLeft")(shoes).owing, 75);
+});
+
+test("paying off early: the rest of the plan is skipped, so nothing's left and nothing's due", () => {
+  const b = { ...phone, skipped: [], paidOff: { date: today, amount: 240 } };
+  setup([b]);
+  b.skipped = get("bnplLeft")(b).dates;
+  const l = get("bnplLeft")(b);
+  assert.deepEqual([l.n, l.owing], [0, 0]);
+  assert.equal(get("upcomingIn")(today, addDays(today, 90)).filter((u) => u.r.bnplId === "b3").length, 0);
+  assert.match(get("vBnpl")(), /Paid off early/);
+});
+
+test("the limit: what's owed counts against it, and the rest is left to spend", () => {
+  setup([shoes, phone]);
+  S.cfg.bnplLimit = 1000;
+  const s = get("bnplSum")();
+  assert.deepEqual([s.limit, s.owing, s.avail], [1000, 315, 685]);
+  assert.match(get("bnplCard")(false, false), /\$685<\/b> available/);
+  assert.match(get("vBnpl")(), /Left to spend/);
+  S.cfg.bnplLimit = 200;
+  assert.equal(get("bnplSum")().avail, -115);
+  assert.match(get("vBnpl")(), /Over your limit by/);
+  delete S.cfg.bnplLimit;
+  assert.equal(get("bnplSum")().limit, 0);
+  assert.match(get("vBnpl")(), /Add your Afterpay limit/);
+});

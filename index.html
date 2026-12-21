@@ -305,7 +305,7 @@ window.claude={use:async n=>n==="db"?(await secretsReady,await ready?db:null):n=
 if("serviceWorker" in navigator&&location.protocol==="https:"){
 /* Tells people when a newer version is ready. BUILD must match the number in CACHE in sw.js (a test checks it).
    The page never reloads by itself, because someone could be halfway through an entry. */
-const BUILD=81;
+const BUILD=82;
 const offerUpdate=async()=>{
   if(document.getElementById("updbar"))return;
   let v=0;
@@ -883,6 +883,7 @@ button.bcard{transition:transform .16s ease-out,--tint .3s cubic-bezier(.23,1,.3
 .bchead h2{font-family:var(--display);font-weight:700;font-size:17px;margin:0;letter-spacing:-.005em}
 @media (prefers-reduced-motion:reduce){.bcard,.bcslv,button.bcard,.bcstack.bcsort .bcard,.bcstack.bcsort .bcard.bclift{transition:none;scale:none}button.bcard:active{transform:none}}
 .efdone{position:relative;overflow:hidden;isolation:isolate}
+.bnps{display:flex;flex-direction:column;gap:8px}.bnp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;align-items:center}.bnp input:disabled{opacity:.55}.bnp label{font-size:14px;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:500}
 .efdone>*:not(.cf){position:relative;z-index:1}
 .efdone .cf{z-index:0}
 .efdone .chk{width:48px;height:48px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none;animation:efpop .55s cubic-bezier(.3,1.6,.5,1)}
@@ -1589,22 +1590,31 @@ function upcomingIn(from,to){
     const r={id:"loan:"+l.id,desc:(l.name||"Loan")+" repayment",type:"Expense",category:roleCat("loan")||"Loan repayment",account:l.from||payFrom({}),amount:+l.perMonth,cadence:l.cad||"month",anchor:l.due,skipped:l.skipped||[],loanId:l.id};
     for(const d of occurrences(r,(from>st0?from:st0),to)){const key=r.id+"@"+d;if(logged.has(key)||r.skipped.includes(d))continue;list.push({r,d,key,overdue:d<t,today:d===t})}}
   if(feat("bnpl"))for(const b of S.cfg.bnpl||[]){const r=bnplItem(b);if(!r)continue;
-    for(const d of bnplDates(b)){if(d<from||d>to)continue;const key=r.id+"@"+d;if(logged.has(key)||r.skipped.includes(d))continue;list.push({r,d,key,overdue:d<t,today:d===t})}}
+    bnplDates(b).forEach((d,i)=>{if(d<from||d>to)return;const key=r.id+"@"+d;if(logged.has(key)||r.skipped.includes(d))return;list.push({r:b.amts?Object.assign({},r,{amount:bnplAmt(b,i)}):r,d,key,overdue:d<t,today:d===t})})}
   const ord=x=>x.r.pay?0:x.r.type==="Transfer"?1:2;
   return list.sort((a,b)=>a.d.localeCompare(b.d)||ord(a)-ord(b));
 }
 /* Afterpay: one entry per purchase, with the payments still to go (count) from the next one (next), each the same amount.
    Each payment is logged as spending in the purchase's category when it's taken; the purchase itself isn't logged. */
 function bnplDates(b){const n=Math.max(0,Math.min(60,Math.round(+b.count||0)));if(!n||!/^\d{4}-\d{2}-\d{2}$/.test(b.next||""))return[];const r={anchor:b.next,cadence:b.cad||"fortnight"},out=[];for(let k=0;k<n;k++)out.push(occAt(r,k));return out}
-function bnplItem(b){if(!(+b.amount>0)||!b.next)return null;return {id:"bnpl:"+b.id,desc:"Afterpay"+(b.name?" · "+b.name:""),type:"Expense",category:b.category||"",account:b.from&&accounts().some(a=>a.name===b.from)?b.from:payFrom({}),amount:r2(+b.amount),cadence:b.cad||"fortnight",anchor:b.next,skipped:b.skipped||[],bnplId:b.id}}
+/* each payment's amount: the same every time, unless the purchase lists them (amts), when the cents don't split evenly */
+function bnplAmt(b,i){const a=b.amts;return r2(Array.isArray(a)&&a[i]!=null&&Number.isFinite(+a[i])?+a[i]:+b.amount||0)}
+/* splits a total into n payments the way Afterpay does: equal, with any odd cents on the first one */
+function splitTotal(total,n){const c=Math.round((+total||0)*100);n=Math.round(+n||0);if(!(n>0&&n<=60)||!(c>0))return[];const base=Math.floor(c/n),extra=c-base*n;return Array.from({length:n},(_,i)=>(base+(i?0:extra))/100)}
+function bnplItem(b){if(!(bnplAmt(b,0)>0||+b.amount>0)||!b.next)return null;return {id:"bnpl:"+b.id,desc:"Afterpay"+(b.name?" · "+b.name:""),type:"Expense",category:b.category||"",account:b.from&&accounts().some(a=>a.name===b.from)?b.from:payFrom({}),amount:r2(+b.amount),cadence:b.cad||"fortnight",anchor:b.next,skipped:b.skipped||[],bnplId:b.id}}
 /* payments still to make on a purchase, as of a date: not yet logged by then, and not skipped */
 /* the same clean-up wherever a purchase is saved */
-function cleanBnpl(x){x.name=String(x.name||"").trim();x.amount=r2(+x.amount||0);x.count=Math.max(0,Math.min(60,Math.round(+x.count||0)));x.id=x.id||"b"+Math.random().toString(36).slice(2,8);x.cad=x.cad||"fortnight";x.skipped=x.skipped||[];return x}
+function cleanBnpl(x){x.name=String(x.name||"").trim();x.count=Math.max(0,Math.min(60,Math.round(+x.count||0)));
+  /* a list of amounts is kept only when they differ; the usual payment is the last one */
+  if(Array.isArray(x.amts)){const a=x.amts.slice(0,x.count).map(v=>r2(+v||0));if(a.length===x.count&&a.length&&a.some(v=>v!==a[0]))x.amts=a;else delete x.amts;if(a.length)x.amount=a[a.length-1]}
+  x.amount=r2(+x.amount||0);x.id=x.id||"b"+Math.random().toString(36).slice(2,8);x.cad=x.cad||"fortnight";x.skipped=x.skipped||[];return x}
 /* everything still to pay, and the next payment (several purchases due the same day add up) */
 function bnplSum(){const all=((S.cfg&&S.cfg.bnpl)||[]).map(b=>({b,l:bnplLeft(b)})),on=all.filter(x=>x.l.n>0),dates=on.map(x=>x.l.next).filter(Boolean).sort(),next=dates[0]||null;
-  return {all,on,owing:r2(on.reduce((t,x)=>t+x.l.owing,0)),next,nextAmt:r2(on.filter(x=>x.l.next===next).reduce((t,x)=>t+(+x.b.amount||0),0))}}
+  const owing=r2(on.reduce((t,x)=>t+x.l.owing,0)),limit=r2(+((S.cfg&&S.cfg.bnplLimit)||0));
+  return {all,on,owing,limit:limit>0?limit:0,avail:limit>0?r2(limit-owing):0,next,nextAmt:r2(on.filter(x=>x.l.next===next).reduce((t,x)=>t+x.l.nextAmt,0))}}
 function bnplLeft(b,upTo){const t0=upTo||today(),paid=new Set(S.tx.filter(x=>x.rec&&x.date<=t0).map(x=>x.rec)),sk=b.skipped||[];
-  const left=bnplDates(b).filter(d=>!paid.has("bnpl:"+b.id+"@"+d)&&!sk.includes(d));return {n:left.length,owing:r2(left.length*(+b.amount||0)),next:left.find(d=>d>=today())||left[0]||null}}
+  const left=bnplDates(b).map((d,i)=>({d,a:bnplAmt(b,i)})).filter(x=>!paid.has("bnpl:"+b.id+"@"+x.d)&&!sk.includes(x.d)),nx=left.find(x=>x.d>=today())||left[0]||null;
+  return {n:left.length,owing:r2(left.reduce((t,x)=>t+x.a,0)),next:nx?nx.d:null,nextAmt:nx?nx.a:0,dates:left.map(x=>x.d),same:left.every(x=>x.a===(left[0]||{}).a)}}
 function dueByKey(k){const d=k.slice(k.lastIndexOf("@")+1);return upcoming().find(x=>x.key===k)||(/^\d{4}-\d{2}-\d{2}$/.test(d)?upcomingIn(addDays(d,-MOVE_CAP),addDays(d,MOVE_CAP)).find(x=>x.key===k):null)}
 function trackStart(){return S.tx.reduce((m,t)=>t.date<m?t.date:m,today())}
 function cardOwed(a,bal){bal=bal||balances();return Math.max(0,-(bal[a.name]||0))}
@@ -3755,10 +3765,10 @@ function glassAll(tap){const L=bankCards();
 /* Afterpay sits in the stack like a card, but it isn't an account: it has no balance and isn't in All cards */
 const BNPL_KEY="__afterpay";
 const bnplPseudo=()=>({name:BNPL_KEY,kind:"bnpl",sleeve:S.cfg&&S.cfg.bnplSleeve});
-function bnplCard(tap,peek){const s=bnplSum(),n=s.on.length,[t1,t2]=cardTints(bnplPseudo()),nx=s.next?`${money0(s.nextAmt)} on ${shortDate(s.next)}`:"";
+function bnplCard(tap,peek){const s=bnplSum(),n=s.on.length,[t1,t2]=cardTints(bnplPseudo()),nx=s.next?`${money(s.nextAmt)} on ${shortDate(s.next)}`:"",lim=s.limit?`<span><b>${money0(Math.abs(s.avail))}</b> ${s.avail<0?"over limit":"available"}</span>`:"";
   return glassHtml({peek,plain:true,tint:t1,tint2:t2,bank:"Afterpay",issuer:"",kind:"Pay later",num:"",say:"Afterpay",label:"Still to pay",amt:s.owing,
-    sub:n?`Next ${nx}`:"Nothing to pay",foot:n?`<span>Next <b>${nx}</b></span><span>${n} on the go</span>`:`<span>Nothing on the go</span>`,
-    aria:`Afterpay. Still to pay ${money(s.owing)}. ${n} purchase${n===1?"":"s"} on the go${nx?", next "+nx:""}`,act:tap?`data-act="bnplopen" data-a="${BNPL_KEY}"`:""})}
+    sub:n?`Next ${nx}`:"Nothing to pay",foot:n?`<span>Next <b>${nx}</b></span>${lim||`<span>${n} on the go</span>`}`:`<span>Nothing on the go</span>${lim}`,
+    aria:`Afterpay. Still to pay ${money(s.owing)}. ${n} purchase${n===1?"":"s"} on the go${nx?", next "+nx:""}${s.limit?`. ${money(Math.abs(s.avail))} ${s.avail<0?"over":"left of"} your ${money(s.limit)} limit`:""}`,act:tap?`data-act="bnplopen" data-a="${BNPL_KEY}"`:""})}
 function stackItems(){const at=x=>Number.isFinite(x)?x:1e9,L=bankCards().map(a=>({a,pos:at(a.cardPos)}));if(feat("bnpl"))L.push({bnpl:1,pos:Number.isFinite(S.cfg.bnplPos)?S.cfg.bnplPos:1e9+1});return L.sort((x,y)=>x.pos-y.pos)}
 function cardsHome(){const I=stackItems();if(!I.length)return"";const one=(x,peek)=>x.bnpl?bnplCard(true,peek):glassCard(x.a,true,peek);
   /* All cards goes in front when there's more than one account to add up; otherwise the last card does */
@@ -3814,40 +3824,77 @@ function vCards(){const L=bankCards(),m=S.month,cur=m===ym(today());
 
 /* ---------- Afterpay ---------- */
 function vBnpl(){const s=bnplSum(),done=s.all.filter(x=>x.l.n===0);
-  const row=x=>{const b=x.b,l=x.l;return `<button class="row tx" data-act="bnpledit" data-id="${esc(b.id)}"><div class="main"><div class="t">${esc(b.name||"Afterpay purchase")}</div><div class="s num">${l.n?`${money(+b.amount||0)} × ${l.n} left${l.next?` · next ${shortDate(l.next)}`:""}`:"Paid off"}</div></div><span class="amt num">${l.n?money(l.owing):""}</span><span class="chev">›</span></button>`};
-  let h=bnplCard(false,false)+sleevePick(bnplPseudo())+`<p class="bcadd"><button class="btn primary" data-act="bnpladd">Add a purchase</button></p>`;
+  const row=x=>{const b=x.b,l=x.l;return `<button class="row tx" data-act="bnpledit" data-id="${esc(b.id)}"><div class="main"><div class="t">${esc(b.name||"Afterpay purchase")}</div><div class="s num">${l.n?(l.same?`${money(l.nextAmt)} × ${l.n} left${l.next?` · next ${shortDate(l.next)}`:""}`:`${l.n} left${l.next?` · ${money(l.nextAmt)} on ${shortDate(l.next)}`:""}`):b.paidOff?`Paid off early on ${shortDate(b.paidOff.date)}`:"Paid off"}</div></div><span class="amt num">${l.n?money(l.owing):""}</span><span class="chev">›</span></button>`};
+  let h=bnplCard(false,false)+sleevePick(bnplPseudo())+`<p class="bcadd"><button class="btn primary" data-act="bnpladd">Add a purchase</button></p>`+bnplLimitHtml(s);
   h+=s.on.length?`<section class="card"><div class="head"><h2>On the go</h2><span class="small muted num">${money(s.owing)} left</span></div><div class="rows">${s.on.map(row).join("")}</div></section>`
     :`<section class="card empty"><h2>Nothing to pay</h2><p class="muted">Add a purchase when you buy something with Afterpay, and each payment will show in Coming up.</p></section>`;
   if(done.length)h+=`<section class="card"><div class="head"><h2>Paid off</h2></div><div class="rows">${done.map(row).join("")}</div></section>`;
   return h+`<p class="small muted" style="margin:4px 4px 0">Each payment shows in Coming up and counts in Safe to spend. Log each payment when Afterpay takes it, and don't log the purchase itself, so it isn't counted twice. For a new purchase, the first payment is the one taken at checkout.</p>`}
+/* your Afterpay limit: what you still owe counts against it, so what's left is what you could spend now */
+function bnplLimitHtml(s){const pad=`padding-left:${16+String(sym()).length*9}px`;
+  if(S.bnLim)return `<section class="card"><form id="bnlimform" novalidate><div class="field"><label for="bnlim">Your Afterpay limit</label><div class="money"><span>${esc(sym())}</span><input class="inp" style="${pad}" type="number" inputmode="decimal" step="1" id="bnlim" value="${s.limit||""}" placeholder="e.g. 2000"></div></div>
+    <p class="small muted" style="margin:6px 0 10px">It's in the Afterpay app. Leave it empty to stop showing it.</p><div class="btnrow"><button type="submit" class="btn primary" style="flex:1">Save limit</button><button type="button" class="btn" data-act="bnlimx">Cancel</button></div></form></section>`;
+  if(!s.limit)return `<section class="card"><div class="head"><h2>Spending limit</h2><button class="linkbtn" data-act="bnlimedit">Add limit</button></div><p class="muted" style="margin:0">Add your Afterpay limit to see how much of it you can still spend.</p></section>`;
+  const used=Math.max(0,s.owing),pct=Math.min(100,used/s.limit*100),over=s.avail<0;
+  return `<section class="card"><div class="head"><h2>Spending limit</h2><button class="linkbtn" data-act="bnlimedit">Change</button></div>
+    <div class="kv num"><span>${over?"Over your limit by":"Left to spend"}</span><b class="${over?"amt neg":""}">${money(Math.abs(s.avail))}</b></div>
+    <div class="limitbar" role="img" aria-label="${money(used)} of ${money(s.limit)} used"><i style="width:${pct.toFixed(1)}%"></i></div>
+    <p class="small muted num" style="margin:4px 0 0">${money(used)} of your ${money(s.limit)} limit used</p></section>`}
+async function saveBnplLimit(){const i=$("#bnlim");if(!i)return;const v=r2(parseAmt(i.value)||0),set=c=>{if(v>0)c.bnplLimit=v;else delete c.bnplLimit};
+  const c=JSON.parse(JSON.stringify(S.cfg));set(c);
+  try{await S.db.doc("app/config").set(c);if(S.draft){set(S.draft);if(S.draftDirty)LS.set("mt.sdraft",S.draft)}S.bnLim=false;render();toast(v>0?"Limit saved":"Limit removed")}catch(e){toast(dbMsg(e))}}
 let BN=null;
 function openBnpl(id){closeSheets();const b=id&&((S.cfg.bnpl||[]).find(x=>x.id===id));const cats=S.cfg.categories||[];
-  BN=b?Object.assign(JSON.parse(JSON.stringify(b)),{isNew:false,armed:false,err:""}):{id:"b"+Date.now().toString(36),name:"",amount:"",count:4,next:today(),cad:"fortnight",
+  BN=b?Object.assign(JSON.parse(JSON.stringify(b)),{isNew:false,armed:false,payArmed:false,err:""},(()=>{const a=bnplDates(b).map((d,i)=>bnplAmt(b,i));return {amts:a.map(String),total:String(r2(a.reduce((t,v)=>t+v,0)))}})())
+    :{id:"b"+Date.now().toString(36),name:"",amount:"",total:"",amts:[],payArmed:false,count:4,next:today(),cad:"fortnight",
     category:((cats.find(c=>c.kind==="Expense"&&/shop|cloth/i.test(c.name))||cats.find(c=>c.kind==="Expense"))||{}).name||"",from:"",skipped:[],isNew:true,armed:false,err:""};
   drawBnpl();if(!b){const i=$("#bnn");if(i)setTimeout(()=>i.focus({preventScroll:true}),60)}}
 function drawBnpl(){const host=$("#sheetHost");if(!BN){clearSheet();return}const b=BN,o=(v,t,sel)=>`<option value="${esc(v)}"${v===sel?" selected":""}>${esc(t)}</option>`,pad=`padding-left:${16+String(sym()).length*9}px`;
   host.innerHTML=`<div class="scrim" data-act="closebg"><form id="bnplform" class="sheet${$("#sheetHost .sheet")?"":" enter"}" role="dialog" aria-modal="true" aria-label="${b.isNew?"Add Afterpay purchase":"Afterpay purchase"}" novalidate><div class="grab"></div>
    <div class="sh"><h2>${b.isNew?"Add a purchase":"Afterpay purchase"}</h2><button type="button" class="x" data-act="close" aria-label="Close">×</button></div>
    <div class="field"><label for="bnn">What you bought</label><input class="inp" id="bnn" maxlength="60" autocomplete="off" autocapitalize="sentences" placeholder="e.g. Shoes" value="${esc(b.name||"")}"></div>
-   <div class="two"><div class="field"><label for="bna">Each payment</label><div class="money"><span>${esc(sym())}</span><input class="inp" style="${pad}" type="number" inputmode="decimal" step="0.01" id="bna" value="${+b.amount?b.amount:""}"></div></div>
+   <div class="two"><div class="field"><label for="bnt">${b.isNew?"Total to pay":"Total of these payments"}</label><div class="money"><span>${esc(sym())}</span><input class="inp" style="${pad}" type="number" inputmode="decimal" step="0.01" id="bnt" value="${esc(b.total||"")}"></div></div>
     <div class="field"><label for="bnc">Payments left</label><input class="inp" type="number" inputmode="numeric" min="1" max="60" step="1" id="bnc" value="${b.count}"></div></div>
    <div class="two"><div class="field"><label for="bnx">Next payment</label><input class="inp" type="date" id="bnx" value="${esc(b.next||"")}"></div>
     <div class="field"><label for="bncad">How often</label><select class="inp" id="bncad">${[["fortnight","Fortnightly"],["week","Weekly"],["month","Monthly"]].map(([k,t])=>o(k,t,b.cad||"fortnight")).join("")}</select></div></div>
    <div class="two"><div class="field"><label for="bncat">Category</label><select class="inp" id="bncat">${(S.cfg.categories||[]).filter(c=>c.kind==="Expense").map(c=>o(c.name,c.name,b.category)).join("")}</select></div>
     <div class="field"><label for="bnfrom">Paid from</label><select class="inp" id="bnfrom">${o("","Main account",b.from||"")}${accounts().map(a=>o(a.name,a.name,b.from||"")).join("")}</select></div></div>
+   <div class="field" role="group" aria-labelledby="bnpsl"><label id="bnpsl">Each payment</label><div id="bnps" class="bnps">${bnplRows()}</div></div>
+   ${bnplPayoffHtml()}
    ${b.err?`<p class="err" role="alert" style="margin:0">${esc(b.err)}</p>`:""}
    <div class="btnrow">${b.isNew?"":`<button type="button" class="btn danger${b.armed?" armed":""}" data-act="bnpldel">${b.armed?"Tap again to delete":"Delete"}</button>`}<button type="submit" class="btn primary" style="flex:1">${b.isNew?"Add purchase":"Save"}</button></div></form></div>`}
+/* each payment with its date, to change one that differs (Afterpay may put the odd cents on one of them) */
+function bnplRows(){const b=BN;if(!b)return"";const n=Math.round(+b.count||0),dates=bnplDates({count:n,next:b.next,cad:b.cad}),paid=new Set(S.tx.filter(x=>x.rec).map(x=>x.rec));
+  if(!dates.length||!b.amts.length)return `<p class="small muted" style="margin:0">Enter the total and how many payments, and they'll show here.</p>`;
+  return dates.map((d,i)=>{const p=!b.isNew&&paid.has("bnpl:"+b.id+"@"+d);return `<div class="bnp"><label for="bnp${i}" class="num">${shortDate(d)}${p?" · paid":""}</label><div class="money"><span>${esc(sym())}</span><input class="inp" style="padding-left:${16+String(sym()).length*9}px" type="number" inputmode="decimal" step="0.01" id="bnp${i}" data-i="${i}" value="${esc(b.amts[i]??"")}"${p?" disabled":""}></div></div>`}).join("")}
+function bnplPayoffHtml(){const b=BN;if(!b||b.isNew)return"";const b0=(S.cfg.bnpl||[]).find(x=>x.id===b.id),l=b0&&bnplLeft(b0);if(!l||!l.n)return"";
+  return `<button type="button" class="btn block${b.payArmed?" primary":""}" data-act="bnplpayoff">${b.payArmed?`Tap again to pay ${money(l.owing)} now`:`Pay off now · ${money(l.owing)}`}</button>`}
+/* typing the total or the number of payments splits it again; changing one payment changes the total */
+document.addEventListener("input",e=>{if(!BN||!e.target.closest||!e.target.closest("#bnplform"))return;const id=e.target.id,box=$("#bnps");
+  if(id==="bnt"||id==="bnc"){BN.total=$("#bnt").value;BN.count=$("#bnc").value;BN.amts=splitTotal(parseAmt(BN.total),BN.count).map(String);if(box)box.innerHTML=bnplRows()}
+  else if(e.target.dataset.i!=null){BN.amts[+e.target.dataset.i]=e.target.value;const t=$("#bnt");if(t){BN.total=String(r2(BN.amts.reduce((s2,v)=>s2+(parseAmt(v)||0),0)));t.value=BN.total}}});
+document.addEventListener("change",e=>{if(!BN||!e.target.closest||!e.target.closest("#bnplform"))return;if(e.target.id==="bnx"||e.target.id==="bncad"){BN.next=$("#bnx").value;BN.cad=$("#bncad").value;const box=$("#bnps");if(box)box.innerHTML=bnplRows()}});
 function readBnpl(){if(!BN)return;const v=id=>{const e=$("#"+id);return e?e.value:undefined};
-  const m={name:"bnn",amount:"bna",count:"bnc",next:"bnx",cad:"bncad",category:"bncat",from:"bnfrom"};for(const k in m){const x=v(m[k]);if(x!==undefined)BN[k]=x}}
+  document.querySelectorAll("#bnps input[data-i]").forEach(x=>{BN.amts[+x.dataset.i]=x.value});
+  const m={name:"bnn",total:"bnt",count:"bnc",next:"bnx",cad:"bncad",category:"bncat",from:"bnfrom"};for(const k in m){const x=v(m[k]);if(x!==undefined)BN[k]=x}}
 /* saves straight away, and into unsaved Settings changes too, so saving those later doesn't undo this */
 async function bnplWrite(fn){const c=JSON.parse(JSON.stringify(S.cfg));c.bnpl=c.bnpl||[];fn(c.bnpl);
   await S.db.doc("app/config").set(c);if(S.draft){S.draft.bnpl=S.draft.bnpl||[];fn(S.draft.bnpl);if(S.draftDirty)LS.set("mt.sdraft",S.draft)}}
-async function saveBnpl(){if(!BN)return;readBnpl();const b=BN,amt=+b.amount,cnt=Math.round(+b.count);
-  b.err=!(amt>0)?"Enter how much each payment is.":!(cnt>=1&&cnt<=60)?"Payments left must be between 1 and 60.":!/^\d{4}-\d{2}-\d{2}$/.test(b.next||"")?"Pick the date of the next payment.":"";
+async function saveBnpl(){if(!BN)return;readBnpl();const b=BN,cnt=Math.round(+b.count);let am=b.amts.map(v=>parseAmt(v));if(am.length!==cnt)am=splitTotal(parseAmt(b.total),cnt);
+  b.err=!(parseAmt(b.total)>0)?"Enter the total you still have to pay.":am.length!==cnt||am.some(v=>!(v>0))?"Each payment needs an amount above zero.":!(cnt>=1&&cnt<=60)?"Payments left must be between 1 and 60.":!/^\d{4}-\d{2}-\d{2}$/.test(b.next||"")?"Pick the date of the next payment.":"";
   if(b.err){b.armed=false;drawBnpl();return}
-  const item=cleanBnpl({id:b.id,name:b.name,amount:amt,count:cnt,next:b.next,cad:b.cad,category:b.category,from:b.from||"",skipped:b.skipped||[]});
-  try{await bnplWrite(L=>{const v=JSON.parse(JSON.stringify(item)),i=L.findIndex(x=>x.id===item.id);if(i>=0)L[i]=Object.assign(L[i],v);else L.push(v)});if(BN===b)closeSheets();toast(b.isNew?"Purchase added":"Saved")}
+  const item=cleanBnpl({id:b.id,name:b.name,amount:am[am.length-1],amts:am,count:cnt,next:b.next,cad:b.cad,category:b.category,from:b.from||"",skipped:b.skipped||[]});
+  try{await bnplWrite(L=>{const v=JSON.parse(JSON.stringify(item)),i=L.findIndex(x=>x.id===item.id);if(i>=0){if(!v.amts)delete L[i].amts;L[i]=Object.assign(L[i],v)}else L.push(v)});if(BN===b)closeSheets();toast(b.isNew?"Purchase added":"Saved")}
   catch(e){if(BN===b){b.err=dbMsg(e);drawBnpl()}else toast(dbMsg(e))}}
+/* pays what's left in one go: one payment for the exact amount, today, and the rest of the plan marked done */
+async function payoffBnpl(){if(!BN)return;readBnpl();const b=BN,b0=(S.cfg.bnpl||[]).find(x=>x.id===b.id),l=b0&&bnplLeft(b0);if(!l||!l.n)return;
+  if(!b.payArmed){b.payArmed=true;b.armed=false;drawBnpl();return}
+  const it=bnplItem(b0),rest=l.dates,amt=l.owing,tx={date:today(),account:it.account,type:"Expense",category:b0.category||"",desc:`${it.desc} · paid off`,amount:amt,to:"",person:"",created:Date.now()};
+  let ref=null;
+  try{ref=await S.db.collection("tx").add(tx);await bnplWrite(L=>{const x=L.find(y=>y.id===b0.id);if(x){x.skipped=[...new Set([...(x.skipped||[]),...rest])];x.paidOff={date:today(),amount:amt}}})}
+  catch(e){if(ref)await ref.delete().catch(()=>{});if(BN===b){b.err=dbMsg(e);b.payArmed=false;drawBnpl()}else toast(dbMsg(e));return}
+  if(BN===b)closeSheets();
+  toastUndo(`Paid off ${money(amt)}`,async()=>{await ref.delete();await bnplWrite(L=>{const x=L.find(y=>y.id===b0.id);if(x){x.skipped=(x.skipped||[]).filter(d=>!rest.includes(d));delete x.paidOff}});return "Payment undone"})}
 async function delBnpl(){if(!BN)return;readBnpl();const b=BN;if(!b.armed){b.armed=true;drawBnpl();return}
   try{await bnplWrite(L=>{const i=L.findIndex(x=>x.id===b.id);if(i>=0)L.splice(i,1)});if(BN===b)closeSheets();toast("Deleted")}catch(e){if(BN===b){b.err=dbMsg(e);b.armed=false;drawBnpl()}}}
 
@@ -5399,7 +5446,7 @@ function go(v,opt){opt=opt||{};
   if(opt.root||TABS.includes(v)&&opt.tab){S.hist=[]}
   else if(!opt.back&&(v!==S.view||v==="acct"||(v==="settings"&&(opt.sset||null)!==(S.sset||null)))){S.hist.push({view:S.view,acct:S.acct,itab:S.itab,month:S.month,sset:S.sset,y:window.scrollY});if(S.hist.length>30)S.hist.shift();if(USE_HIST){try{history.pushState({mt:1},"");histPushed++}catch(e){}}}
   if(v==="settings"&&!opt.back)S.sset=opt.sset||null;
-  if(v!=="home")S.homeEdit=null;
+  if(v!=="home")S.homeEdit=null;if(v!=="bnpl")S.bnLim=false;
   S.view=v;if(v!=="work")WK=null;if(v!=="settings"&&!S.draftDirty)S.draft=null;try{localStorage.setItem("mt.view",v);localStorage.setItem("mt.viewAt",String(Date.now()))}catch(e){}
   if(!opt.keepScroll)window.scrollTo(0,0);render()}
 /* Opening a card from the stack: the tapped card glides up to become the top of its page while the others drop away, and the
@@ -5589,6 +5636,12 @@ document.addEventListener("click",async e=>{
     case "bnpladd":openBnpl(null);break;
     case "bnpledit":openBnpl(a.dataset.id);break;
     case "bnpldel":once("bnpldel",delBnpl);break;
+    case "bnlimedit":S.bnLim=true;
+      /* the keyboard opens now, during the tap, and moves to the limit box once it's drawn */
+      if(matchMedia("(pointer:coarse)").matches){KB.value="";KB.focus({preventScroll:true})}
+      render();setTimeout(()=>{const i=$("#bnlim");if(i){if(KB.value&&!i.value)i.value=KB.value;i.focus()}else if(document.activeElement===KB)KB.blur()},60);break;
+    case "bnlimx":S.bnLim=false;render();break;
+    case "bnplpayoff":once("bnplpayoff",payoffBnpl);break;
     case "cardf":S.cardf=a.dataset.v;render();break;
     case "ef":openEF();break;
     case "efm":{const c=JSON.parse(JSON.stringify(S.cfg));c.emergencyMonths=Math.max(1,Math.min(12,(+c.emergencyMonths||3)+(+a.dataset.d)));try{await S.db.doc("app/config").set(c);if(S.draft){S.draft.emergencyMonths=c.emergencyMonths;if(S.draftDirty)markDraft()}}catch(err){toast(dbMsg(err))}setTimeout(drawEF,30);break}
@@ -5731,7 +5784,7 @@ document.addEventListener("change",e=>{if(G&&e.target.closest&&e.target.closest(
 /* card digits are cut to the last 4 as they're typed or pasted; saved here too, because changing the box from code can stop its change event */
 document.addEventListener("input",e=>{const el=e.target,k=el.dataset&&el.dataset.s;if(!k||!S.draft||!/^accounts\.\d+\.last4$/.test(k))return;const v=cleanLast4(el.value);if(el.value!==v)el.value=v;setPath(S.draft,k,v);markDraft()});
 document.addEventListener("input",e=>{if(V&&e.target.closest&&e.target.closest("#valform")){readVal();const t=$("#vtot");if(t)t.textContent=money(valTotal())}});
-document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="txform"){if(F){const a=document.activeElement;if(a&&a.id==="fnewcat")once("cat",addCatFromSheet);else submitTx(false)}}if(e.target.id==="catrenform")once("catren",saveCatRename);if(e.target.id==="acctrenform")once("acctren",saveAcctRen);if(e.target.id==="bnplform")once("bnpl",saveBnpl);if(e.target.id==="propform")once("prop",saveProp);if(e.target.id==="tripform")once("trip",tripSave);if(e.target.id==="wkform")once("wk",wkSave);if(e.target.id==="pauseform")once("pause",savePause);if(e.target.id==="valform")once("val",saveVal);if(e.target.id==="goalform")once("goal",()=>saveGoal(false));if(e.target.id==="gqform")saveGoalQuick();if(e.target.id==="mbform")saveMatch();if(e.target.id==="storyform"){if(Y&&Y.step<3)storyNext();else if(Y)applyStory()}if(e.target.id==="setupform"){if(W&&W.step<6)setupNext();else saveSetup()}});
+document.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="txform"){if(F){const a=document.activeElement;if(a&&a.id==="fnewcat")once("cat",addCatFromSheet);else submitTx(false)}}if(e.target.id==="catrenform")once("catren",saveCatRename);if(e.target.id==="acctrenform")once("acctren",saveAcctRen);if(e.target.id==="bnplform")once("bnpl",saveBnpl);if(e.target.id==="bnlimform")once("bnlim",saveBnplLimit);if(e.target.id==="propform")once("prop",saveProp);if(e.target.id==="tripform")once("trip",tripSave);if(e.target.id==="wkform")once("wk",wkSave);if(e.target.id==="pauseform")once("pause",savePause);if(e.target.id==="valform")once("val",saveVal);if(e.target.id==="goalform")once("goal",()=>saveGoal(false));if(e.target.id==="gqform")saveGoalQuick();if(e.target.id==="mbform")saveMatch();if(e.target.id==="storyform"){if(Y&&Y.step<3)storyNext();else if(Y)applyStory()}if(e.target.id==="setupform"){if(W&&W.step<6)setupNext();else saveSetup()}});
 document.addEventListener("change",e=>{
   const el=e.target;
   if(el.id==="plog"&&P){readProp();drawProp()}
