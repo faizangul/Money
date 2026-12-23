@@ -172,3 +172,12 @@ test("an old expense stays on its trip when its account moves to a newer one", (
   const a = spend(1, 1000, { trip: "t0" }); setup([topUp(2, 100, 10000), a]); S.cfg = { ...S.cfg, trips: [trip(), trip({ id: "t0", start: addDays(today, -30), end: addDays(today, -20) })] };
   assert.equal(get("txTrip")({ ...a }), "t0");
 });
+
+test("the Home switch is there with no trip, before one, during one and in trip mode", () => {
+  const sw = (t) => { setup([], t); return get("tripSwitch")(); };
+  assert.match(sw(null), /tripfirst.*aria-pressed="false"/); assert.match(sw(trip({ end: addDays(today, -1) })), /tripfirst/);
+  assert.match(sw(trip({ start: addDays(today, 3) })), /starts .*data-act="tripmode" data-id="t1" aria-pressed="false"/);
+  assert.match(sw(trip()), /on now.*aria-pressed="false"/);
+  assert.match(sw(trip({ modeFrom: today })), /aria-pressed="true"/);
+  assert.match(get("vTripHome")(S.cfg.trips[0]), /^<section class="card triptop">/);
+});

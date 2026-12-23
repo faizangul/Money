@@ -305,7 +305,7 @@ window.claude={use:async n=>n==="db"?(await secretsReady,await ready?db:null):n=
 if("serviceWorker" in navigator&&location.protocol==="https:"){
 /* Tells people when a newer version is ready. BUILD must match the number in CACHE in sw.js (a test checks it).
    The page never reloads by itself, because someone could be halfway through an entry. */
-const BUILD=83;
+const BUILD=84;
 const offerUpdate=async()=>{
   if(document.getElementById("updbar"))return;
   let v=0;
@@ -1000,6 +1000,7 @@ details.more[open] summary{margin-bottom:10px}
 .calc .dots i.in,.callegend i.in{background:var(--pos)}.calc .dots i.mv,.callegend i.mv{background:var(--c2)}.calc.sel .dots i{box-shadow:0 0 0 1px var(--accent-ink)}
 .tripbar{height:8px;border-radius:99px;background:var(--sunk);overflow:hidden;margin:6px 0 2px}.tripbar i{display:block;height:100%;background:var(--accent);border-radius:inherit}.tripbar i.over{background:var(--warn)}
 .tripsw{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-weight:600}.tripsw small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.triptop{padding-top:12px;padding-bottom:12px}.triptop .tripsw{margin:0;padding:0;border:0}
 .tripdue{width:100%;font:inherit;font-size:14px;color:inherit;text-align:left}#tripform,.tripaccf{display:flex;flex-direction:column;gap:14px}.tripaccf{margin-top:12px}
 .tripbudin{display:grid;grid-template-columns:minmax(0,1fr) 120px 32px;align-items:center;gap:10px}.tripbudin label{font-size:15px;color:var(--ink);text-transform:none;letter-spacing:0;overflow-wrap:anywhere}
 .cardtag{display:inline-block;vertical-align:middle;position:relative;top:-1px;line-height:14px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:color-mix(in srgb,var(--c3) 20%,transparent);color:var(--ink)}
@@ -2061,7 +2062,7 @@ function vHome(){
   const m=S.month,st=monthStats(m),bal=balances(),cur=m===ym(today());
   const bad=st.surplus<0;
   const nw=netWorthAt(today());
-  let h=draftBanner()+greeting()+(window.__mt&&!S.demo?window.__mt.nudge():"")+intNotes()+payCheckHtml();
+  let h=tripSwitch()+draftBanner()+greeting()+(window.__mt&&!S.demo?window.__mt.nudge():"")+intNotes()+payCheckHtml();
   const B={},HO=[];let hk="_top";const mark=k=>{B[hk]=(B[hk]||"")+h;h="";hk=k;HO.push(k)};mark("_note");h+=overdrawn(bal)+nudges();mark("nw");h+=nwHero();mark("safe");h+=safeHtml();mark("cards");h+=cardsHome();mark("work");h+=wkHomeCard();mark("month");
   h+=`<section class="card"><div class="head"><h2>${mLong(m)}${cur?" so far":""}</h2><span class="small muted">${bad?"Shortfall":"Left over"}</span></div>
     <div class="mbig num${bad?" amt neg":""}">${money0(st.surplus)}</div>
@@ -2311,11 +2312,14 @@ function tripStats(tr){return memo("trip",[tr.id,tr.start,tr.end,tr.budget,JSON.
   return{tx,spent,byCat,days,gone,left,state,budget,remain,today:now,perDay:gone?r2(spent/gone):0,perDayLeft:budget&&left>0?r2(Math.max(0,remain)/left):null}})}
 function tripBar(st){if(!st.budget)return"";const pc=Math.min(100,Math.round(st.spent/st.budget*100));
   return `<div class="tripbar" role="img" aria-label="${pc}% of the budget spent"><i style="width:${pc}%"${st.spent>st.budget?' class="over"':""}></i></div>`}
+/* the switch at the top of Home, in the same place on or off: for the trip that's on, or the next one, or to add the first */
+const nextTrip=()=>tripOn()||activeTrip()||trips().filter(t=>t.start>today()).pop()||null;
+function tripSwitch(){const tr=nextTrip(),on=!!tripOn();
+  return `<section class="card triptop"><div class="tripsw"><span>Trip mode<small>${on?"Your usual Home is hidden, not changed":tr?`${esc(tr.name)} · ${tr.start>today()?`starts ${esc(shortDate(tr.start))}`:"on now"}`:"Add a trip to use it"}</small></span><button class="hsw" data-act="${tr?"tripmode":"tripfirst"}"${tr?` data-id="${esc(tr.id)}"`:""} aria-pressed="${on}" aria-label="Trip mode"></button></div></section>`}
 function tripCard(){const tr=activeTrip();if(!tr)return"";const st=tripStats(tr);
   return `<section class="card"><div class="head"><h2>${esc(tr.name)}</h2><span class="small muted">Day ${st.gone} of ${st.days}</span></div>
     <div class="kv"><span>Spent on this trip</span><b class="num">${money(st.spent)}${st.budget?` of ${money0(st.budget)}`:""}</b></div>${tripBar(st)}
     <p class="small muted" style="margin:8px 0 0">${st.budget?(st.remain<0?`<b>${money(-st.remain)} over budget.</b>`:`About <b>${money0(st.perDayLeft)} a day</b> left for the next ${st.left} day${st.left===1?"":"s"}, today included.`):"New expenses are added to this trip."}</p>
-    <div class="tripsw"><span>Trip mode</span><button class="hsw" data-act="tripmode" data-id="${esc(tr.id)}" aria-pressed="false" aria-label="Trip mode"></button></div>
     <button class="linkbtn" data-go="trips" style="margin-top:8px">See the trip</button></section>`}
 /* a home amount with what it is in the trip's currency */
 function inTrip(v,tr){const r=tr.cur&&tr.cur!==CUR?tripRate(tr):null;if(!r)return"";const x=v*r;return moneyIn(x>=1000?Math.round(x/10)*10:Math.round(x),tr.cur)}
@@ -2326,13 +2330,12 @@ function tripAcctRows(tr){const bal=balances();return tripAccts(tr).map(a=>{cons
 /* Home while a trip's mode is on: only the trip. Nothing at home is changed, and bills due soon still get a line. */
 function vTripHome(tr){const st=tripStats(tr),t=today(),fx=tr.cur&&tr.cur!==CUR,buds=tripBudRows(tr,st),wal=tripAccts(tr),bal=balances();
   const due=upcoming().filter(u=>u.r.type!=="Income"&&u.d<=addDays(t,7)),late=due.filter(u=>u.overdue).length;
-  let h=draftBanner()+(window.__mt&&!S.demo?window.__mt.nudge():"")+`<section class="card"><div class="head"><h2>${esc(tr.name)}</h2><span class="small muted">${st.state==="soon"?`Starts ${esc(shortDate(tr.start))}`:`Day ${st.gone} of ${st.days}`}</span></div>
+  let h=tripSwitch()+draftBanner()+(window.__mt&&!S.demo?window.__mt.nudge():"")+`<section class="card"><div class="head"><h2>${esc(tr.name)}</h2><span class="small muted">${st.state==="soon"?`Starts ${esc(shortDate(tr.start))}`:`Day ${st.gone} of ${st.days}`}</span></div>
     <div class="eyebrow">${st.budget?(st.remain<0?"Over budget":"Left to spend"):"Spent so far"}</div><div class="mbig num" style="margin-bottom:0" data-cnt="${Math.abs(st.budget?st.remain:st.spent)}">${money0(Math.abs(st.budget?st.remain:st.spent))}</div>
     ${fx&&tripRate(tr)?`<div class="small muted num">About ${inTrip(Math.abs(st.budget?st.remain:st.spent),tr)}</div>`:""}${st.budget?tripBar(st):""}
     <div class="stats num" style="margin-top:12px;grid-template-columns:repeat(${st.perDayLeft===null?2:3},minmax(0,1fr))"><div class="stat"><b>${money0(st.today)}</b><small>Today</small></div>${st.perDayLeft===null?"":`<div class="stat"><b>${money0(st.perDayLeft)}</b><small>A day left</small></div>`}<div class="stat"><b>${money0(st.spent)}</b><small>${st.budget?`Of ${money0(st.budget)}`:"In total"}</small></div></div>
     ${fx&&tripRate(tr)&&st.perDayLeft>0?`<p class="small muted num" style="margin:10px 0 0">That's about ${inTrip(st.perDayLeft,tr)} a day.</p>`:""}
-    <div class="btnrow three" style="margin-top:12px"><button class="btn primary" data-act="add">Add spending</button><button class="btn" data-act="tripcash" data-id="${esc(tr.id)}">Get cash</button><button class="btn" data-act="tripmove" data-id="${esc(tr.id)}">Move money</button></div>
-    <div class="tripsw"><span>Trip mode<small>Your usual Home is hidden, not changed</small></span><button class="hsw" data-act="tripmode" data-id="${esc(tr.id)}" aria-pressed="true" aria-label="Trip mode"></button></div></section>`;
+    <div class="btnrow three" style="margin-top:12px"><button class="btn primary" data-act="add">Add spending</button><button class="btn" data-act="tripcash" data-id="${esc(tr.id)}">Get cash</button><button class="btn" data-act="tripmove" data-id="${esc(tr.id)}">Move money</button></div></section>`;
   h+=overdrawn(bal);
   if(due.length)h+=`<button class="nudge calm tripdue" data-go="calendar"><p><b>Back home:</b> ${due.slice(0,2).map(u=>`${esc(u.r.desc)} ${u.overdue?"was due":"due"} ${esc(shortDate(u.d))}`).join(", ")}${due.length>2?` and ${due.length-2} more`:""}${late?`. ${late} overdue`:""}</p><span class="chev">›</span></button>`;
   h+=`<section class="card"><div class="head"><h2>Trip money</h2><button class="linkbtn" data-act="tripacc" data-id="${esc(tr.id)}">Add</button></div>${wal.length?`<div class="rows">${tripAcctRows(tr)}</div>`:`<p class="small muted" style="margin:0">Add your cash${fx?` in ${esc(tr.cur)}`:""} or the bank account you're using, then move money into it.</p>`}</section>`;
@@ -5759,6 +5762,7 @@ document.addEventListener("click",async e=>{
     case "wkstadd":readWk();WK.study.push({name:"",start:"",end:""});render();break;
     case "wkstdel":readWk();WK.study.splice(+a.dataset.i,1);render();break;
     case "tripnew":{const t=today();TW=null;TR={name:"",start:t,end:addDays(t,6),cur:CUR,rate:"",budget:"",budgets:{},mode:true,sep:true,err:""};render();break}
+    case "tripfirst":go("trips");TR={name:"",start:today(),end:addDays(today(),6),cur:CUR,rate:"",budget:"",budgets:{},mode:true,sep:true,err:""};render();break;
     case "tripcancel":TR=null;render();break;
     case "tripedit":tripEdit(a.dataset.id);if(S.view!=="trips")go("trips");else render();showTripForm();break;
     case "tripbudadd":readTrip();TR.budgets[a.dataset.c]="";render();requestAnimationFrame(()=>requestAnimationFrame(()=>{const i=[...document.querySelectorAll("#tripform [data-tripbud]")].pop();if(i)i.focus()}));break;
@@ -5770,8 +5774,8 @@ document.addEventListener("click",async e=>{
     case "tripcash":tripFund(a.dataset.id,true);break;
     case "tripmove":tripFund(a.dataset.id,false);break;
     case "tripback":openTx({type:"Transfer",account:a.dataset.a,to:payFrom({}),desc:"Changed back",touched:{type:1,account:1,to:1}});break;
-    case "tripmode":case "tripnow":{const t=tripById(a.dataset.id);if(!t)break;const now=act==="tripnow"||S.view==="home",on=act==="tripnow"||!(S.view==="home"?(tripOn()||{}).id===t.id:t.modeFrom),from=on?(now||t.start<=today()?today():t.start):"";
-      try{await saveTrips(l=>setTripMode(l,t.id,from));toast(!on?"Trip mode off":from<=today()?"Trip mode on. Home now shows your trip":`Trip mode turns on ${shortDate(from)}`);if(S.view==="home")window.scrollTo(0,0)}catch(err){toast(dbMsg(err))}render();break}
+    case "tripmode":case "tripnow":{const t=tripById(a.dataset.id);if(!t)break;const now=act==="tripnow"||S.view==="home",on=act==="tripnow"||!(S.view==="home"?(tripOn()||{}).id===t.id:t.modeFrom),from=on?(now||t.start<=today()?today():t.start):S.view==="home"&&t.start>today()?t.start:"";/* off before the trip: it still turns on when the trip starts */
+      try{await saveTrips(l=>setTripMode(l,t.id,from));toast(!on?"Trip mode off"+(from?`. It turns on again ${shortDate(from)}`:""):from<=today()?"Trip mode on. Home now shows your trip":`Trip mode turns on ${shortDate(from)}`);if(S.view==="home")window.scrollTo(0,0)}catch(err){toast(dbMsg(err))}render();break}
     case "tripend":{const id=a.dataset.id,t=today();try{await saveTrips(l=>setTripMode(l,id,"").map(x=>x.id===id?Object.assign({},x,{end:t<x.start?x.start:t}):x));toast("Trip ended")}catch(err){toast(dbMsg(err))}render();break}
     case "tripdel":{const id=a.dataset.id;if(S.tripDel!==id){S.tripDel=id;render();break}S.tripDel="";
       try{await saveTripCfg(c=>{c.trips=c.trips.filter(x=>x.id!==id);c.accounts.forEach(x=>{if(x.trip===id)delete x.trip})});toast("Trip deleted. Its expenses are still in Activity.")}catch(err){toast(dbMsg(err))}render();break}
