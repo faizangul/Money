@@ -159,3 +159,16 @@ test("trip Home and the Trips page draw in every state", () => {
   for (const o of [{}, { start: addDays(today, 3) }, { budget: 0 }, { budgets: { Food: 100 } }, { cur: undefined, sep: undefined }, { end: addDays(today, -1) }]) {
     setup([topUp(1, 100, 10000), spend(0, 3000)], trip(o)); assert.match(get("vTripHome")(S.cfg.trips[0]), /Trip money/); assert.match(get("vTrips")(), /Japan/); }
 });
+
+test("switching currency converts what was typed instead of relabelling it", () => {
+  const F = get("(f)=>{F=f}"), re = get("reCur"), v = tx(0, "Expense", "Bank", 10.4, { loc: JPY(960), trip: "t1" }); setup([v], trip({ rate: 96, modeFrom: today }));
+  F({ type: "Expense", account: "Bank", date: today, amount: "960" }); assert.equal(re("AUD"), "10"); assert.equal(re("JPY"), "960");
+  F({ type: "Expense", account: "Bank", date: today, amount: "10", inCur: "AUD" }); assert.equal(re("JPY"), "960");
+  F(get("editInit")(v)); assert.equal(re("AUD"), "10.4"); // the saved amount, not a new estimate
+  S.cfg = { ...S.cfg, trips: [trip({ modeFrom: today })] }; F({ type: "Expense", account: "Bank", date: today, amount: "10", inCur: "AUD" }); assert.equal(re("JPY"), ""); F(null);
+});
+
+test("an old expense stays on its trip when its account moves to a newer one", () => {
+  const a = spend(1, 1000, { trip: "t0" }); setup([topUp(2, 100, 10000), a]); S.cfg = { ...S.cfg, trips: [trip(), trip({ id: "t0", start: addDays(today, -30), end: addDays(today, -20) })] };
+  assert.equal(get("txTrip")({ ...a }), "t0");
+});

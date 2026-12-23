@@ -2294,10 +2294,10 @@ const activeTrip=()=>tripFor(today());
 const daysIncl=(a,b)=>Math.round((Date.parse(b+"T00:00:00Z")-Date.parse(a+"T00:00:00Z"))/864e5)+1;
 /* the trip a new or edited expense goes to: on by default for a new one dated in a trip, off once unticked. Money from a trip's
    own account, or logged while its trip mode is on, belongs to it before it starts too (flights, hotels) */
-function tripOf(f){const a=acctNamed(f.account),own=a&&a.trip&&tripById(a.trip);if(own&&isTripAcct(a))return own;
-  const tr=tripFor(f.date);if(tr)return tr;const on=tripOn();if(on&&f.date>=on.modeFrom&&f.date<=on.end)return on;
-  /* one already on a trip stays there while its date is the same */
-  const old=f.id&&S.tx.find(x=>x.id===f.id);return old&&old.trip&&old.date===f.date?tripById(old.trip):null}
+function tripOf(f){/* one already on a trip stays there while its date is the same */
+  const old=f.id&&S.tx.find(x=>x.id===f.id),was=old&&old.trip&&old.date===f.date?tripById(old.trip):null;if(was)return was;
+  const a=acctNamed(f.account),own=a&&a.trip&&tripById(a.trip);if(own&&isTripAcct(a))return own;
+  const tr=tripFor(f.date);if(tr)return tr;const on=tripOn();if(on&&f.date>=on.modeFrom&&f.date<=on.end)return on;return null}
 function txTrip(f){if(f.type!=="Expense"||f.trip===false)return null;const tr=tripOf(f);if(!tr)return null;
   return f.trip===tr.id||(f.trip===undefined&&!f.id)?tr.id:null}
 const tripBudget=tr=>r2(+tr.budget||Object.values(tr.budgets||{}).reduce((s,v)=>s+(+v||0),0));
@@ -2386,7 +2386,7 @@ function vTrips(){
   return h}
 /* trips and their accounts live in the saved settings, so they go into backups with everything else. The same edit goes into a
    Settings draft that's open, or saving that draft later would undo it. */
-async function saveTripCfg(fn){const c=JSON.parse(JSON.stringify(S.cfg));c.trips=c.trips||[];fn(c);await S.db.doc("app/config").set(c);
+async function saveTripCfg(fn){const c=JSON.parse(JSON.stringify(S.cfg));c.trips=c.trips||[];fn(c);await S.db.doc("app/config").set(c);S.cfg=c;
   if(S.draft){S.draft.trips=JSON.parse(JSON.stringify(S.draft.trips||[]));fn(S.draft);if(S.draftDirty)LS.set("mt.sdraft",S.draft)}}
 const saveTrips=fn=>saveTripCfg(c=>{c.trips=fn(c.trips.slice())});
 /* switching one on now switches off any other that's on */
@@ -2406,7 +2406,7 @@ async function tripSave(){readTrip();const f=TR,num=v=>String(v??"").trim()===""
   const old=f.id?tripById(f.id):null,id=f.id||"trip"+Date.now().toString(36),t=Object.assign({},old,{id,name,start:f.start,end:f.end,budget:r2(b),cur:f.cur});
   delete t.rate;delete t.budgets;delete t.sep;delete t.modeFrom;if(rate>0)t.rate=rate;if(sum>0)t.budgets=bud;if(f.sep)t.sep=true;
   if(f.mode)t.modeFrom=old&&old.modeFrom&&old.modeFrom<f.start?old.modeFrom:f.start;
-  try{await saveTrips(l=>old?l.map(x=>x.id===id?t:x):[...l,t]);if(TR===f){TR=null;if(!old)TW=newTripAcct(t)}toast(old?"Trip saved":`${name} added`);window.scrollTo(0,0);render()}catch(e){f.err=dbMsg(e);render()}}
+  try{await saveTrips(l=>old?l.map(x=>x.id===id?t:x):[...l,t]);if(old&&(+old.rate||0)!==rate)await fxSave(S.tx);if(TR===f){TR=null;if(!old)TW=newTripAcct(t)}toast(old?"Trip saved":`${name} added`);window.scrollTo(0,0);render()}catch(e){f.err=dbMsg(e);render()}}
 const newTripAcct=tr=>({trip:tr.id,kind:"cash",name:"",cur:tr.cur||CUR,have:"",err:""});
 async function tripAcctSave(){readTripAcct();const f=TW,tr=tripById(f.trip);if(!tr)return;const bad=m=>{f.err=m;render()};
   if(f.kind==="own"){const n=f.own||(tripOwn(tr)[0]||{}).name;if(!n)return bad("Pick an account.");
@@ -3320,13 +3320,16 @@ async function imSave(){if(!IM||IM.busy)return;const im=IM,redraw=()=>{if(IM===i
   const used=new Set(),early=[],t0=Date.now();
   try{for(const r of list.sort((a,b)=>a.date.localeCompare(b.date))){const d=imTx(r);if(!d)continue;const m=(d.type==="Expense"||d.type==="Transfer"||d.type==="Income")?billMatch(d,used):null;if(m){d.rec=m.key;used.add(m.key);linked++}
       await S.db.collection("tx").add(d);n++;if(r.early)early.push(d);im.prog=n;if(n%5===0)redraw()}
+    const L=new Map(S.tx.map(t=>[t.id,t]));let fxHit=false;/* the list as it will be: the store reports saves a moment later */
     for(const r of fixes){const t=S.tx.find(x=>x.id===r.fix.id);if(!t)continue;const {id,...rest}=t,nt=Object.assign({},rest,{amount:r2(Math.abs(r.v)),date:r.date,raw:rest.raw||r.raw});delete nt.est;delete nt.estSrc;
-      if(t.date<=bd)addEff(imEff(t),-1);if(nt.date<=bd)addEff(imEff(nt),1);await S.db.doc("tx/"+id).set(nt);fixed++;im.prog=n+fixed}
-    for(const x of dels){const t=S.tx.find(y=>y.id===x.id);if(!t)continue;if(t.date<=bd)addEff(imEff(t),-1);await S.db.doc("tx/"+x.id).delete();removed++;im.prog=n+fixed+removed}
+      if(t.date<=bd)addEff(imEff(t),-1);if(nt.date<=bd)addEff(imEff(nt),1);await S.db.doc("tx/"+id).set(nt);L.set(id,Object.assign({id},nt));fxHit=fxHit||usesFx(t);fixed++;im.prog=n+fixed}
+    for(const x of dels){const t=S.tx.find(y=>y.id===x.id);if(!t)continue;if(t.date<=bd)addEff(imEff(t),-1);await S.db.doc("tx/"+x.id).delete();L.delete(x.id);fxHit=fxHit||usesFx(t);removed++;im.prog=n+fixed+removed}
+    /* a corrected withdrawal changes what the foreign money cost, and so what was spent from it */
+    if(fxHit)await fxSave([...L.values()]);
     const rules=Object.assign({},S.cfg.impRules||{});for(const r of im.rows){const v=im.ans[r.i];if(v&&v!=="X|")rules[r.key]=v}
     const c=JSON.parse(JSON.stringify(S.cfg));c.impRules=rules;if(!c.balDate)c.balDate=im.balDate;c.lastImport=today();
     for(const d of early)addEff(imEff(d),1);
-    for(const [n,v] of Object.entries(adj)){const A=c.accounts.find(x=>x.name===n);if(A)A.opening=r2((+A.opening||0)-v)}
+    for(const [n,v] of Object.entries(adj)){const A=c.accounts.find(x=>x.name===n);if(A&&!isFx(A))A.opening=r2((+A.opening||0)-v)}
     if(S.draft){S.draft.impRules=rules;S.draft.balDate=c.balDate;S.draft.lastImport=c.lastImport;for(const n of Object.keys(adj)){const A=c.accounts.find(x=>x.name===n),D=S.draft.accounts.find(x=>x.name===n);if(A&&D)D.opening=A.opening}}
     await S.db.doc("app/config").set(c);
     im.busy=false;im.added=n;im.fixed=fixed;im.removed=removed;im.linked=linked;im.step="done";
@@ -4745,8 +4748,8 @@ function vSettings(){
     h+=`<div class="erow"><div class="erow-head">${used?`<div class="fixedname">${esc(a.name)}${accounts().some(x=>x.name===a.name)?` <button type="button" class="linkbtn" data-act="acctren" data-a="${esc(a.name)}" style="font-size:13px;display:block" aria-label="Rename ${esc(a.name)}">Rename</button>`:""}</div>`:`<input class="inp" type="text" id="acn${i}" data-s="accounts.${i}.name" value="${esc(a.name)}" aria-label="Account name" placeholder="${card?"Card name, e.g. AMEX":(AU()?"Account name, e.g. CBA Everyday":"Account name, e.g. Everyday account")}">`}${XBTN("accounts",i,!used)}</div>
       <div class="two">${FL("Bank","acb"+i,`<input class="inp" type="text" id="acb${i}" data-s="accounts.${i}.bank" value="${esc(a.bank||"")}" list="banklist" autocomplete="off" placeholder="Optional, e.g. CommBank">`)}<div class="field"><label>Badge</label><div style="padding:8px 0">${bankBadge(a)||`<span class="small muted">None yet</span>`}</div></div></div>
       ${isBankCard(a)?FL("Last 4 digits","acdig"+i,`<input class="inp" type="text" inputmode="numeric" id="acdig${i}" data-s="accounts.${i}.last4" value="${esc(cleanLast4(a.last4))}" autocomplete="off" placeholder="Optional, shown on your card">`):""}
-      <div class="two">${FL("Type","ack"+i,SEL("ack"+i,`accounts.${i}.kind`,KINDS.map(([k,l])=>`<option value="${k}"${a.kind===k?" selected":""}>${l}</option>`).join("")))}
-       ${card?FL("Owed at start","aco"+i,MONEYN("aco"+i,`accounts.${i}.opening`,-(+a.opening||0))):FL(inv?"Put in at start":"Balance at start","aco"+i,MONEY("aco"+i,`accounts.${i}.opening`,a.opening))}</div>
+      <div class="two">${FL("Type","ack"+i,SEL("ack"+i,`accounts.${i}.kind`,KINDS.filter(([k])=>!isFx(a)||["everyday","savings","cash"].includes(k)).map(([k,l])=>`<option value="${k}"${a.kind===k?" selected":""}>${l}</option>`).join("")))}
+       ${isFx(a)?`<div class="field"><span class="lab">At start</span><div style="padding:8px 0" class="num">${esc(moneyIn(a.openLoc,a.cur))}</div></div>`:card?FL("Owed at start","aco"+i,MONEYN("aco"+i,`accounts.${i}.opening`,-(+a.opening||0))):FL(inv?"Put in at start":"Balance at start","aco"+i,MONEY("aco"+i,`accounts.${i}.opening`,a.opening))}</div>
       ${card?`<div class="two">${FL("Credit limit","acl"+i,MONEY("acl"+i,`accounts.${i}.limit`,a.limit||0,"1"))}${FL("Due day of month","acd"+i,`<input class="inp" type="number" inputmode="numeric" min="1" max="31" step="1" id="acd${i}" data-s="accounts.${i}.dueDay" value="${a.dueDay||""}" placeholder="e.g. 15">`)}</div>
        <div class="two">${FL("Interest % a year","acr"+i,`<input class="inp" type="number" inputmode="decimal" step="0.01" id="acr${i}" data-s="accounts.${i}.rate" value="${a.rate||""}" placeholder="e.g. 20.99">`)}${FL("Pay it from","acp"+i,SEL("acp"+i,`accounts.${i}.payFrom`,`<option value="">Main account</option>`+d.accounts.filter(x=>x.kind!=="credit"&&x.kind!=="investment").map(x=>`<option${x.name===a.payFrom?" selected":""}>${esc(x.name)}</option>`).join("")))}</div>
        <label class="check" for="acrm${i}"><input type="checkbox" id="acrm${i}" data-s="accounts.${i}.remindDue" ${a.remindDue?"checked":""}>${NOTIFY?" Remind me 2 days before it's due":" Add a phone calendar alert 2 days before it's due"}</label>`
@@ -4884,6 +4887,11 @@ const gotCur=()=>{if(!F||F.type!=="Transfer"||!F.to||F.to===F.account)return"";c
 /* what a foreign amount cost at home, or null when there's no rate to go by */
 function homePrice(v){const a=acctNamed(F.account);if(!isFx(a)){const r=tripRate(tripOf(F));return r?r2(v/r):null}
   const x=fxRun(S.tx.filter(t=>t.id!==F.id&&t.fxd!==F.id)).st[a.name];if(x.loc>0.004&&x.aud>0.004)return Math.abs(x.loc-v)<0.005?r2(x.aud):r2(v*x.aud/x.loc);return x.last?r2(v*x.last):null}
+/* the typed amount in the other currency, so switching never turns yen into dollars; empty when there's no rate */
+function reCur(to){const c=entryCur(),v=r2(parseAmt(F.amount));if(to===c||!(v>0))return F.amount;const old=F.id&&S.tx.find(x=>x.id===F.id),same=old&&old.loc&&old.account===F.account;
+  if(to===CUR){const h=same&&Math.abs(+old.loc.amt)===v?Math.abs(+old.amount):homePrice(v);return h>0?String(h):""}
+  if(same&&old.loc.cur===to&&r2(Math.abs(+old.amount))===v)return String(Math.abs(+old.loc.amt));
+  const r=tripRate(tripOf(F));return r?String(+(v*r).toFixed(curDec(to))):""}
 function estFrom(g){const w=acctNamed(F.to),tr=w&&tripById(w.trip),r=tr&&tr.cur===w.cur?tripRate(tr):null;return r&&g>0?r2(g/r):null}
 function locNote(){const c=entryCur(),g=gotCur(),v=parseAmt(F.amount),got=parseAmt(F.gotAmt);
   if(g){if(v>0&&got>0){const home=c===CUR?[v,got,g]:g===CUR?[got,v,c]:null;return home?`Rate: 1 ${CUR} = ${rateTxt(home[1]/home[0])} ${home[2]}`:`Rate: 1 ${c} = ${rateTxt(got/v)} ${g}`}
@@ -5695,7 +5703,7 @@ document.addEventListener("click",async e=>{
   const wb=e.target.closest("[data-w],[data-wm]");
   if(wb&&W&&wb.closest("#setupform")){e.preventDefault();readSetup();if(wb.dataset.w)W[wb.dataset.w]=wb.dataset.v;else{const g=W[wb.dataset.wm];g[wb.dataset.v]=!g[wb.dataset.v]}W.err="";drawSetup();return}
   const fb=e.target.closest("[data-f]");
-  if(fb&&F&&fb.closest("#txform")){e.preventDefault();readForm();const k=fb.dataset.f,v=fb.dataset.v;F[k]=v;F.touched[k]=true;F.err="";F.dup=null;F.dupOk=null;
+  if(fb&&F&&fb.closest("#txform")){e.preventDefault();readForm();const k=fb.dataset.f,v=fb.dataset.v;if(k==="inCur")F.amount=reCur(v);F[k]=v;F.touched[k]=true;F.err="";F.dup=null;F.dupOk=null;
     if(k==="type"){F.category="";F.newCat=null;F.allCats=false;F.touched.category=false;F.iou=v==="IOU out"?"lent":"";if(v!=="Transfer")F.to=""}
     if(k==="iou")F.type=IOUS.find(x=>x[0]===v)[2];
     if(k==="category")F.newCat=null;
