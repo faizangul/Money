@@ -181,3 +181,25 @@ test("the Home switch is there with no trip, before one, during one and in trip 
   assert.match(sw(trip({ modeFrom: today })), /aria-pressed="true"/);
   assert.match(get("vTripHome")(S.cfg.trips[0]), /^<section class="card triptop">/);
 });
+
+test("a budget from the money brought follows it through cash, exchange, deposit and spending", () => {
+  const tr = trip({ fromCash: true, budget: 0 }), st = () => { const x = get("tripStats")(S.cfg.trips[0]); return [x.budget, x.remain, x.spent]; };
+  const run = (l) => { setup(l, tr); S.cfg = { ...S.cfg, accounts: [...S.cfg.accounts, { name: "AUD cash", kind: "cash", trip: "t1", opening: 0 }] }; settle(); };
+  const out = tx(2, "Transfer", "Bank", 1000, { to: "AUD cash" }), swap = tx(2, "Transfer", "AUD cash", 800, { to: "Yen cash", got: JPY(76000) });
+  const dep = tx(1, "Transfer", "Yen cash", 0, { to: "Yen account", loc: JPY(38000), got: JPY(38000) });
+  run([]); assert.deepEqual(st(), [0, 0, 0]);
+  run([out]); assert.deepEqual(st(), [1000, 1000, 0]);
+  run([out, swap]); assert.deepEqual(st(), [1000, 1000, 0]);
+  run([out, swap, dep]); assert.deepEqual(st(), [1000, 1000, 0]); assert.equal(bal()["Yen account"], 400);
+  run([out, swap, dep, spend(0, 9500), tx(0, "Expense", "Yen account", 0, { loc: JPY(9500), trip: "t1" })]); assert.deepEqual(st(), [1000, 800, 200]);
+  run([out, swap, tx(0, "Expense", "Bank", 50, { trip: "t1" })]); assert.deepEqual(st(), [1050, 1000, 50]); // a home card doesn't use up the cash
+});
+
+test("a new expense starts on local money that has something in it", () => {
+  const at = (l) => { setup(l, trip({ modeFrom: today })); S.cfg = { ...S.cfg, accounts: [...S.cfg.accounts.slice(0, 1), { name: "AUD cash", kind: "cash", trip: "t1", opening: 200 }, ...S.cfg.accounts.slice(1)] }; settle(); return get("defaultAccount")(); };
+  assert.equal(at([]), "AUD cash"); // nothing changed yet
+  assert.equal(at([topUp(1, 100, 10000)]), "Yen cash");
+  assert.equal(at([tx(1, "Expense", "AUD cash", 5), topUp(1, 100, 10000)]), "Yen cash");
+  assert.equal(at([topUp(2, 100, 10000), topUp(2, 100, 10000, "Yen account"), tx(1, "Expense", "Yen account", 0, { loc: JPY(500) })]), "Yen account");
+  assert.equal(at([topUp(2, 100, 10000), topUp(2, 100, 10000, "Yen account"), spend(1, 10000)]), "Yen account");
+});
