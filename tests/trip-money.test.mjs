@@ -203,3 +203,26 @@ test("a new expense starts on local money that has something in it", () => {
   assert.equal(at([topUp(2, 100, 10000), topUp(2, 100, 10000, "Yen account"), tx(1, "Expense", "Yen account", 0, { loc: JPY(500) })]), "Yen account");
   assert.equal(at([topUp(2, 100, 10000), topUp(2, 100, 10000, "Yen account"), spend(1, 10000)]), "Yen account");
 });
+
+test("once money is changed, the trip is counted in its own currency from the real amounts", () => {
+  const view = (l, o) => { setup(l, trip({ fromCash: true, budget: 0, ...o })); return plain(get("tripView")(S.cfg.trips[0])); }, pick = (v) => [v.cur, v.budget, v.remain, v.spent, v.today, v.perDayLeft];
+  assert.equal(view([]).cur, "AUD"); assert.equal(view([], { rate: 90 }).cur, "AUD"); // a typed rate isn't money changed
+  assert.deepEqual(pick(view([topUp(2, 800, 76000), spend(1, 6000), spend(0, 2000)])), ["JPY", 76000, 68000, 8000, 2000, 8500]);
+  // more yen at another rate adds exactly the yen received
+  assert.deepEqual(pick(view([topUp(2, 800, 76000), spend(1, 6000), topUp(0, 100, 11000)])).slice(1, 4), [87000, 81000, 6000]);
+  // paid by a card from home: goes by the rate
+  assert.equal(view([topUp(2, 100, 10000), tx(0, "Expense", "Bank", 20, { trip: "t1" })]).spent, 2000);
+});
+
+test("category budgets typed in dollars or yen both show in the trip's currency", () => {
+  const l = [topUp(2, 100, 10000), spend(0, 3000)], v = (o) => { setup(l, trip(o)); return plain(get("tripView")(S.cfg.trips[0])); };
+  let x = v({ budgets: { Food: 600 } }); assert.deepEqual([x.bud.Food, x.budget, x.byCat.Food], [60000, 200000, 3000]);
+  x = v({ budget: 0, budCur: "JPY", budgets: { Food: 50000 } }); assert.deepEqual([x.bud.Food, x.budget, x.home.budget], [50000, 50000, 500]);
+  get("tripEdit")("t1"); assert.deepEqual([get("TR").bcur, get("TR").budgets.Food], ["JPY", "50000"]);
+  setup(l, trip({ budgets: { Food: 600 } })); get("tripEdit")("t1"); assert.deepEqual([get("TR").bcur, get("TR").budgets.Food, get("TR").budget], ["JPY", "60000", "200000"]); get("()=>{TR=null}")();
+});
+
+test("trip lists lead with the local price, other lists with the home one", () => {
+  setup([topUp(1, 100, 10000), spend(0, 3000)]); const t = S.tx.find((x) => x.loc), amt = (h) => h.match(/amt num[^>]*>([^<]*)</)[1];
+  assert.equal(amt(get("tripRow")(t)), "−¥3,000"); assert.equal(amt([t].map(get("txRow"))[0]), "−$30.00");
+});
